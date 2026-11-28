@@ -113,6 +113,21 @@
           <button id="syncImportPreflightButton" type="button" class="google-connect-button">Review first import (no changes)</button>
           <p id="syncImportPreflightStatus" class="google-connect-status" role="status" aria-live="polite">Read-only check of candidate additions, existing mappings, and history ownership. Import remains disabled.</p>
         </div>
+        <details class="field" id="syncOneLiveTest">
+          <summary>Controlled LIVE test — ONE appointment</summary>
+          <p>This creates exactly one Outlook appointment in your selected Google calendar. It cannot import the rest. Use only with your saved empty-calendar backup.</p>
+          <button id="syncOnePreviewButton" type="button" class="google-connect-button">Preview exactly one appointment (no changes)</button>
+          <p id="syncOnePreviewStatus" class="google-connect-status" role="status" aria-live="polite">No appointment selected.</p>
+          <label for="syncOneBackupFile">Select the verified empty-calendar backup JSON</label>
+          <input id="syncOneBackupFile" type="file" accept=".json,application/json">
+          <label class="check" for="syncOneApprove">
+            <input type="checkbox" id="syncOneApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I explicitly authorize importing exactly ONE appointment into my selected work calendar.</span>
+          </label>
+          <button id="syncOneWriteButton" type="button" class="google-connect-button" disabled>Import exactly ONE appointment (LIVE)</button>
+          <p id="syncOneWriteStatus" class="google-connect-status" role="status" aria-live="polite">No Calendar appointment has been imported by this control.</p>
+        </details>
         <section id="previewResult" class="preview-result" hidden aria-live="polite"></section>
         <div class="field">
             <label for="timezone">Timezone</label>
@@ -216,5 +231,14 @@
     <script src="sync-event-shape.js"></script>
     <script src="sync-import-preflight.js"></script>
     <script src="sync-import-preflight-ui.js"></script>
+    <script src="sync-create-intent.js"></script>
+    <script src="sync-create-safety.js"></script>
+    <script src="sync-create-recovery.js"></script>
+    <script src="sync-write-gate.js"></script>
+    <script src="sync-google-read-adapter.js"></script>
+    <script src="sync-insert-isolated.js"></script>
+    <script src="sync-transaction-sandbox.js"></script>
+    <script src="sync-live-one-guard.js"></script>
+    <script src="sync-live-one-ui.js"></script>
 </body>
 </html>
