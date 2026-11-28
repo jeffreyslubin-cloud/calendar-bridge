@@ -3,11 +3,9 @@
 // A missing event does NOT authorize a new create on its own.
 (function(root) {
 'use strict';
+const shape=typeof module!=='undefined'&&module.exports?require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
 function canonicalTime(x) {
-    if (!x || typeof x !== 'object') return null;
-    if (typeof x.date === 'string') return x.date;
-    if (typeof x.dateTime !== 'string' || !Number.isFinite(Date.parse(x.dateTime))) return null;
-    return new Date(x.dateTime).toISOString();
+    return shape.normalizeGoogleField(x);
 }
 function normalize(x) { return String(x || '').trim().replace(/\s+/g,' ').toLowerCase(); }
 function inspectRecoveredEvent(expectedId, source, data) {
