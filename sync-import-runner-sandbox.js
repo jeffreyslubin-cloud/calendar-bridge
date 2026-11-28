@@ -67,8 +67,9 @@ function makeRunner({planner,store,journal,transactionFactory,accountId,
             const source=outlookEvents.find(e=>e.uid===action.uid);
             // Different transaction per event guarantees no cached history
             // head in this coordinator; each transaction must load its own.
+            let result;
             try{
-                const result=await transactionFactory(authorization).create(
+                result=await transactionFactory(authorization).create(
                     source,outlookEvents,googleEvents,scan);
                 if(result?.state!=='created-and-mapped')
                     return {state:'halted',created,uid:action.uid,
