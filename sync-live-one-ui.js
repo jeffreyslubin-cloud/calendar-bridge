@@ -17,7 +17,9 @@ function invalidate(){
     preview=null;approval.checked=false;writeButton.disabled=true;
 }
 idInput.addEventListener('input',invalidate);
-backupInput.addEventListener('change',invalidate);
+// Changing the backup clears approval, but does not force another Outlook preview.
+// The file is fully verified again at the moment of the live write.
+backupInput.addEventListener('change',()=>{approval.checked=false;});
 async function outlookPreview(){
     const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
     if(!tab?.id)throw Error('Open Outlook Calendar first');
