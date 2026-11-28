@@ -3,6 +3,7 @@
 // A successful preflight is NOT a permit to execute any write.
 (function(root){
 'use strict';
+const shape=typeof module!=='undefined'&&module.exports?require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
 function makePreflight({outlookPreview,googleBackup,readHistory,
     getAccountId,parseICS,planner,journal,deviceIdentity}) {
     if([outlookPreview,googleBackup,readHistory,getAccountId,parseICS]
@@ -30,10 +31,7 @@ function makePreflight({outlookPreview,googleBackup,readHistory,
         if(!Array.isArray(outlookEvents)||
            outlookEvents.length!==outlookResponse.eventCount||
            new Set(outlookEvents.map(e=>e.uid)).size!==outlookEvents.length||
-           outlookEvents.some(e=>!e?.uid||!e.summary||
-               !Number.isFinite(Date.parse(e.start))||
-               !Number.isFinite(Date.parse(e.end))||
-               Date.parse(e.end)<=Date.parse(e.start)))
+           outlookEvents.some(e=>{try{shape.kind(e);return false;}catch{return true;}}))
             throw Error('Outlook event identities, times or counts are invalid');
         const google=await googleBackup(id);
         if(!google?.backup||google.calendar?.id!==id||
@@ -60,9 +58,6 @@ function makePreflight({outlookPreview,googleBackup,readHistory,
         const blockers=['ambiguous','conflict','verifyMissing','adopt',
             'updateCandidate'].filter(k=>plan.counts[k]>0)
             .map(k=>k+': '+plan.counts[k]);
-        const allDay=outlookEvents.filter(e=>!e.start.includes('T')||
-            !e.end.includes('T')).length;
-        if(allDay)blockers.push('All-day events need separate handling: '+allDay);
         // Leave output strictly descriptive. Never return authorization
         // receipts or a write-capable action handle from this function.
         return {mode:'read-only',writesEnabled:false,calendarId:id,
@@ -70,7 +65,9 @@ function makePreflight({outlookPreview,googleBackup,readHistory,
             outlookCount:outlookEvents.length,googleCount:google.eventCount,
             historyHeadId:historyState.head.fileId,
             candidates:plan.counts.add,excluded:plan.counts.excluded,
-            unchanged:plan.counts.unchanged,blockers};
+            unchanged:plan.counts.unchanged,
+            allDayCount:outlookEvents.filter(e=>shape.kind(e)==='all-day').length,
+            blockers};
     }
     return {inspect};
 }
