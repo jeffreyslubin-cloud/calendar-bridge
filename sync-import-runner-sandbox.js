@@ -5,12 +5,10 @@
 // creates. Its adapters are supplied by tests or a future reviewed integrator.
 (function(root){
 'use strict';
-const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 function makeRunner({planner,store,journal,transactionFactory,accountId,
-    calendarId,deviceId,runExclusive}) {
+    calendarId,deviceId}) {
     if(!planner||!store||!journal||typeof transactionFactory!=='function'||
-       !accountId||!calendarId||calendarId==='primary'||!deviceId||
-       typeof runExclusive!=='function')
+       !accountId||!calendarId||calendarId==='primary'||!deviceId)
         throw Error('Incomplete import runner dependencies');
     async function load() {
         const state=await store.read(accountId,calendarId);
@@ -43,12 +41,11 @@ function makeRunner({planner,store,journal,transactionFactory,accountId,
         maxCreates=1,expectedHeadId}) {
         if(scan?.completeOutlook!==true||scan?.completeGoogle!==true||
             !Array.isArray(googleEvents)||!authorization||
-            !Number.isInteger(maxCreates)||maxCreates<1||maxCreates>10||
+            maxCreates!==1||
             typeof expectedHeadId!=='string'||!expectedHeadId)
             throw Error('Invalid bounded import authorization');
         checkSource(outlookEvents);
-        // No lock is held across individual transactions, which already
-        // acquire the same per-calendar lock. Revalidation happens per create.
+        // The underlying transaction owns the per-calendar lock and checks\n        // history, authorization, and identity again before any write.
         const state=await load();
         if(state.head.fileId!==expectedHeadId)
             throw Error('History head changed since import was reviewed');
@@ -63,7 +60,7 @@ function makeRunner({planner,store,journal,transactionFactory,accountId,
         if(!plan.actions.add.length)
             return {state:'nothing-to-import',created:0};
         // Each attempted create commits pending intent before any Calendar POST.
-        // stop on first unknown, error, or changed plan. Never skip a pending
+        // Stop on first unknown, error, or changed plan. Never skip a pending
         // item and advance to other Outlook events in the same batch.
         let created=0;
         for(const action of plan.actions.add.slice(0,maxCreates)) {
@@ -81,10 +78,7 @@ function makeRunner({planner,store,journal,transactionFactory,accountId,
                     reason:'transaction-error',detail:error?.message||String(error)};
             }
             created++;
-            // The initial Google list is now stale: subsequent transactions
-            // need a NEW authoritative full scan and user receipt. This
-            // deliberately limits each invocation to ONE create even when the
-            // caller asks for more. Enables safe checkpoint-driven progression.
+            // The initial Google list is now stale: subsequent transactions\n            // need a NEW authoritative full scan and authorization receipt.\n            // Each batch is deliberately limited to ONE creation.
             return {state:'checkpoint',created,uid:action.uid,
                 remaining:plan.actions.add.length-created,
                 message:'Re-scan destination and re-authorize before next creation'};
