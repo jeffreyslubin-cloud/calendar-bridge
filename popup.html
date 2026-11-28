@@ -109,6 +109,10 @@
           <button type="button" id="syncInitializeHistoryButton" class="google-connect-button">Initialize history only</button>
           <p id="syncInitializeStatus" class="google-connect-status" role="status" aria-live="polite">No history has been initialized by this control.</p>
         </details>
+        <div class="field">
+          <button id="syncImportPreflightButton" type="button" class="google-connect-button">Review first import (no changes)</button>
+          <p id="syncImportPreflightStatus" class="google-connect-status" role="status" aria-live="polite">Read-only check of candidate additions, existing mappings, and history ownership. Import remains disabled.</p>
+        </div>
         <section id="previewResult" class="preview-result" hidden aria-live="polite"></section>
         <div class="field">
             <label for="timezone">Timezone</label>
@@ -209,5 +213,7 @@
     <script src="sync-first-run.js"></script>
     <script src="sync-first-run-controller.js"></script>
     <script src="sync-first-run-ui.js"></script>
+    <script src="sync-import-preflight.js"></script>
+    <script src="sync-import-preflight-ui.js"></script>
 </body>
 </html>
