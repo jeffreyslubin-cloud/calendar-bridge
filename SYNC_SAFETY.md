@@ -58,6 +58,14 @@ Status: **prototype only; no calendar-writing path is enabled.**
 - `test/drive-journal-cache.test.js` checks that an eight-snapshot sequence requires only eight media downloads rather than repeatedly redownloading old generations, and that modification of an earlier snapshot is rejected.
 - The first load after a browser restart still downloads the complete chain. Snapshot growth, garbage collection and chain-compaction policies are not yet implemented; do not run unattended or high-volume writes before those are addressed.
 
+## User-initiated history setup in extension (development branch)
+
+- The popup now has **First-time sync setup (history only)**, with a local backup-file selector, a separate explicit approval checkbox, and **Initialize history only**. This is a deliberate Drive `appDataFolder` **write**, not a read-only check; it creates a generation-zero sync history snapshot after verifying the user-selected downloaded backup.
+- The action rechecks the current Outlook scan for exact event count, no skipped entries and unique identities; verifies checksum, calendar name, account, role and that the saved backup has zero events; and rereads the live Google destination to ensure it is still empty.
+- It stores a single authorized browser installation ID in `chrome.storage.local`, serializes initialization using Web Locks, rereads Drive history before saving, and verifies that the new generation-zero snapshot was persisted. Existing or corrupt history causes a hard stop; **no Calendar event is ever inserted, updated or deleted**.
+- The Drive initialization implementation has been mocked and passed CI, but has not yet been exercised against the user's real Google Drive. After a popup update, this action must be performed once by explicit user approval. It cannot itself migrate appointments; live event-writing modules remain disconnected.
+- Regression: `test/sync-first-run-controller.test.js` and `test/release-safety.test.js` run in GitHub Actions.
+
 ## Required invariants before enabling real sync
 
 1. Never write to `primary` by default. Require explicit selection of the dedicated destination calendar, display its name and ID, and confirm once.
