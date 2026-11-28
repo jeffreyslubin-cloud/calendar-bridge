@@ -18,7 +18,7 @@ function kind(source){
  if(instant.test(a)&&instant.test(b)&&
     Number.isFinite(Date.parse(a))&&Number.isFinite(Date.parse(b))&&
     b>a)return 'timed';
- throw Error('Invalid or mismatched timed/all-day event range');
+ throw Error('Invalid event: mismatched timed/all-day event range');
 }
 function googleTimeField(s){
  if(validDay(s))return {date:s};
