@@ -3,12 +3,15 @@
 // timeout, 409, or unknown response; caller must GET and reconcile.
 (function(root) {
 'use strict';
+const shape=typeof module!=='undefined'&&module.exports?require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
 function makeWriter(fetchImpl, token, calendarId) {
     if(typeof fetchImpl!=='function'||!token||!calendarId||calendarId==='primary')
         throw Error('Invalid calendar create adapter');
     async function insertOnce(event) {
         if(!event||!/^cb[0-9a-v]{52}$/.test(event.id||'')||
-            !event.summary||!event.start?.dateTime||!event.end?.dateTime||
+            !event.summary||!shape.normalizeGoogleField(event.start)||
+            !shape.normalizeGoogleField(event.end)||
+            (Boolean(event.start?.date)!==Boolean(event.end?.date))||
             !event.extendedProperties?.private?.calendarBridgeUid||
             event.extendedProperties.private.calendarBridge!=='v1') {
             throw Error('Invalid creation payload');
