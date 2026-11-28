@@ -161,8 +161,22 @@ function makeBatch({accountId,calendarId,deviceId,planner,journal,
           onProgress({created,total:events.length,remaining:events.length-
              info.excluded-info.active-created,last:event.summary});
       }
-      return {state:'limit-reached',created,
-         reason:'Approved batch limit reached; re-review to continue'};
+      // After the final attempt, verify the live calendar and every persisted
+      // mapping before claiming the full import is complete.
+      try {
+        const finalGoogle=await live();
+        const finalState=await state();
+        await verifyBackup(savedBackup,finalGoogle);
+        const finalInfo=await check(events,finalGoogle,finalState);
+        if(finalInfo.plan.counts.add===0)
+          return {state:'complete',created,total:finalInfo.active,remaining:0};
+        return {state:'limit-reached',created,
+          remaining:finalInfo.plan.counts.add,
+          reason:'Approved batch limit reached; re-review to continue'};
+      }catch(e){
+        return {state:'halted',created,
+          reason:'Final verification failed: '+(e.message||String(e))};
+      }
     }finally{running=false;}
   }
   return {inspect,run};
