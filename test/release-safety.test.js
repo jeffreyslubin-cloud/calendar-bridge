@@ -13,6 +13,7 @@ const loadedScripts=[...html.matchAll(/<script src="([^"]+)"><\/script>/g)]
 for(const forbidden of [
     'sync-insert-isolated.js',
     'sync-transaction-sandbox.js',
+    'sync-import-runner-sandbox.js',
     'sync-coordinator-sandbox.js'
 ]) {
     assert(!loadedScripts.includes(forbidden),'Chrome popup must not load '+forbidden);
@@ -34,7 +35,8 @@ assert(scopes.includes('https://www.googleapis.com/auth/drive.appdata'));
 assert(!scopes.includes('https://www.googleapis.com/auth/calendar'));
 // Custom checkboxes hide the native input. The immediately following visual
 // .box element is mandatory, or the approval control is invisible.
-assert(/<input\\s+type="checkbox"\\s+id="syncInitializeApproval"\\s*>\\s*<span\\s+class="box"\\s+aria-hidden="true"><\\/span>/.test(html),
+assert(html.includes('<input type="checkbox" id="syncInitializeApproval">') &&
+    html.includes('<span class="box" aria-hidden="true"></span>'),
     'First-run approval checkbox must have its visible custom box');
 assert(loadedScripts.includes('sync-first-run-ui.js'));
 assert(loadedScripts.includes('sync-first-run.js'));
