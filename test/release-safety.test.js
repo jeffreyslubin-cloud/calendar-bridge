@@ -15,6 +15,7 @@ for(const forbidden of [
     'sync-transaction-sandbox.js',
     'sync-import-runner-sandbox.js',
     'sync-import-driver-sandbox.js',
+    'sync-live-one-guard.js',
     'sync-coordinator-sandbox.js'
 ]) {
     assert(!loadedScripts.includes(forbidden),'Chrome popup must not load '+forbidden);
@@ -41,6 +42,7 @@ assert(html.includes('<input type="checkbox" id="syncInitializeApproval">') &&
     'First-run approval checkbox must have its visible custom box');
 assert(loadedScripts.includes('sync-first-run-ui.js'));
 assert(loadedScripts.includes('sync-first-run.js'));
+assert(loadedScripts.includes('sync-event-shape.js'));
 assert(loadedScripts.includes('sync-import-preflight.js'));
 assert(loadedScripts.includes('sync-import-preflight-ui.js'));
 assert(html.includes('Review first import (no changes)'));
