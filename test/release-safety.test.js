@@ -1,5 +1,5 @@
-// Regression gate: only explicitly user-approved one-event Calendar creation
-// may be reachable from Chrome. Batch writes, updates and deletes stay disabled.
+// Regression gate: explicit approval and saved backup are required for live
+// create paths. Update/delete and unattended/background writes stay disabled.
 const assert=require('assert');
 const fs=require('fs'),path=require('path');
 const root=path.join(__dirname,'..');
@@ -59,9 +59,26 @@ assert(loadedScripts.includes('sync-import-preflight-ui.js'));
 assert(html.includes('Review first import (no changes)'));
 assert(!loadedScripts.includes('sync-import-driver-sandbox.js'));
 assert(!loadedScripts.includes('sync-import-runner-sandbox.js'));
+assert(loadedScripts.includes('sync-initial-batch.js'));
+assert(loadedScripts.includes('sync-initial-batch-ui.js'));
+assert(html.includes('Import remaining appointments (LIVE)'));
+assert(html.includes('<input type="checkbox" id="syncBatchApprove">'));
+const batchUI=read('sync-initial-batch-ui.js');
+assert(batchUI.includes('approval.checked!==true'));
+assert(batchUI.includes('backupInput.files?.length!==1'));
+assert(batchUI.includes('maxCreates:Math.min(reviewed.remaining,170)'));
+assert(batchUI.includes('Keep this popup open'));
+const batchCore=read('sync-initial-batch.js');
+assert(batchCore.includes("await backupVerifier.verifySelection"));
+assert(batchCore.includes('const finalGoogle=await live()'));
+assert(batchCore.includes('const finalState=await state()'));
+assert(batchCore.includes("result?.state!=='created-and-mapped'"));
+assert(!/method:\\s*['"](?:PATCH|DELETE)['"]/.test(batchCore));
+assert(!/\.delete\(|\.patch\(/.test(batchUI));
+
 const firstRunCode=read('sync-first-run-ui.js');
 assert(!/calendar\/v3\/calendars\/.*\/events/.test(firstRunCode));
 assert(!/insertOnce|events.insert|events.patch|events.delete/.test(firstRunCode));
-console.log('✓ only an explicitly approved, backed-up, one-event creation path is reachable');
+console.log('✓ backed-up, explicitly approved initial batch and one-event imports; no update/delete');
 console.log('✓ read-only UI and least-privilege requested scopes checked');
 console.log('All release safety gates passed.');
