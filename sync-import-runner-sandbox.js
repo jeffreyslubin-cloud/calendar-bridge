@@ -80,6 +80,7 @@ function makeRunner({planner,store,journal,transactionFactory,accountId,
             created++;
             // The initial Google list is now stale: subsequent transactions\n            // need a NEW authoritative full scan and authorization receipt.\n            // Each batch is deliberately limited to ONE creation.
             return {state:'checkpoint',created,uid:action.uid,
+                headId:result.headId||null,
                 remaining:plan.actions.add.length-created,
                 message:'Re-scan destination and re-authorize before next creation'};
         }
