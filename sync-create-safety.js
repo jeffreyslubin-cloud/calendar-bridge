@@ -4,6 +4,7 @@
 // No real Google writes are implemented here.
 (function(root) {
 'use strict';
+const shape=typeof module!=='undefined'&&module.exports?require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
 const textEncoder = new TextEncoder();
 const alphabet = '0123456789abcdefghijklmnopqrstuv';
 function encodeBase32hex(bytes) {
@@ -40,11 +41,7 @@ async function prepareAdd(source, history, options) {
         history.version !== 1 || !history.entries || Array.isArray(history.entries)) {
         throw Error('Missing or wrong history');
     }
-    if (!source || !source.uid || !source.summary || !source.start || !source.end ||
-        !Number.isFinite(Date.parse(source.start)) || !Number.isFinite(Date.parse(source.end)) ||
-        Date.parse(source.end) <= Date.parse(source.start)) {
-        throw Error('Invalid event fields');
-    }
+    shape.kind(source);
     const additions = plan.actions?.add || [];
     if (additions.filter(x=>x.uid===source.uid).length !== 1 ||
         Object.hasOwn(history.entries,source.uid) ||
@@ -63,8 +60,8 @@ async function prepareAdd(source, history, options) {
         event: {
             id, summary:source.summary,
             location:source.location || '',
-            start:{dateTime:source.start},
-            end:{dateTime:source.end},
+            start:shape.googleTimeField(source.start),
+            end:shape.googleTimeField(source.end),
             extendedProperties:{private:{
                 calendarBridge:'v1',
                 calendarBridgeUid:source.uid
