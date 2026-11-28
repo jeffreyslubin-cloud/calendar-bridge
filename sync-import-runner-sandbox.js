@@ -5,6 +5,7 @@
 // creates. Its adapters are supplied by tests or a future reviewed integrator.
 (function(root){
 'use strict';
+const shape=typeof module!=='undefined'&&module.exports?require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
 function makeRunner({planner,store,journal,transactionFactory,accountId,
     calendarId,deviceId}) {
     if(!planner||!store||!journal||typeof transactionFactory!=='function'||
@@ -26,14 +27,8 @@ function makeRunner({planner,store,journal,transactionFactory,accountId,
             throw Error('Empty or incomplete Outlook import scan');
         const seen=new Set();
         for(const e of outlookEvents) {
-            if(!e||typeof e.uid!=='string'||!e.uid.trim()||seen.has(e.uid)||
-               typeof e.summary!=='string'||!e.summary.trim()||
-               typeof e.start!=='string'||typeof e.end!=='string'||
-               !Number.isFinite(Date.parse(e.start))||
-               !Number.isFinite(Date.parse(e.end))||
-               Date.parse(e.end)<=Date.parse(e.start)||
-               !e.start.includes('T')||!e.end.includes('T'))
-                throw Error('Ambiguous, all-day or incomplete Outlook scan');
+            if(!e||seen.has(e.uid))throw Error('Ambiguous Outlook scan');
+            shape.kind(e);
             seen.add(e.uid);
         }
     }
