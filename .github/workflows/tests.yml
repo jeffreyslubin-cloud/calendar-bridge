@@ -21,12 +21,21 @@ jobs:
       - name: Run all dependency-free Node tests
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           count=0
+          failed=0
           for test in test/*.test.js; do
             echo "::group::$test"
-            node "$test"
+            if node "$test" > /tmp/calendar-bridge-test.log 2>&1; then
+              cat /tmp/calendar-bridge-test.log
+            else
+              cat /tmp/calendar-bridge-test.log
+              details=$(tail -n 8 /tmp/calendar-bridge-test.log | tr '\n' ' ' | cut -c 1-1200)
+              echo "::error file=$test,title=Node test failed::$details"
+              failed=$((failed+1))
+            fi
             echo "::endgroup::"
             count=$((count+1))
           done
           if [ "$count" -eq 0 ]; then echo "No tests found"; exit 1; fi
+          if [ "$failed" -ne 0 ]; then echo "$failed tests failed"; exit 1; fi
