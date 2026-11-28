@@ -24,7 +24,7 @@ for(const forbidden of [
 assert(!/calendar\/v3\/calendars\/.*\/events\?sendUpdates/.test(background));
 assert(!loadedScripts.some(x=>/writer|insert-isolated|transaction-sandbox/.test(x)));
 for(const script of ['google-backup-ui.js','sync-backup-verify-ui.js',
-    'sync-readiness-ui.js','google-preview.js']) {
+    'sync-readiness-ui.js','google-preview.js','sync-import-preflight-ui.js']) {
     const code=read(script);
     assert(!/\b(?:POST|PATCH|DELETE)\b/.test(code.replace(/\/\/[^\n]*/g,'')),
         'Read-only UI must not contain calendar mutations: '+script);
@@ -41,6 +41,11 @@ assert(html.includes('<input type="checkbox" id="syncInitializeApproval">') &&
     'First-run approval checkbox must have its visible custom box');
 assert(loadedScripts.includes('sync-first-run-ui.js'));
 assert(loadedScripts.includes('sync-first-run.js'));
+assert(loadedScripts.includes('sync-import-preflight.js'));
+assert(loadedScripts.includes('sync-import-preflight-ui.js'));
+assert(html.includes('Review first import (no changes)'));
+assert(!loadedScripts.includes('sync-import-driver-sandbox.js'));
+assert(!loadedScripts.includes('sync-import-runner-sandbox.js'));
 const firstRunCode=read('sync-first-run-ui.js');
 assert(!/calendar\/v3\/calendars\/.*\/events/.test(firstRunCode));
 assert(!/insertOnce|events.insert|events.patch|events.delete/.test(firstRunCode));
