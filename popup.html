@@ -96,6 +96,18 @@
             <button id="syncReadinessButton" type="button" class="google-connect-button">Check sync readiness (no changes)</button>
             <p id="syncReadinessStatus" class="google-connect-status" role="status" aria-live="polite">Checks Outlook, Google calendar and sync history. Writes remain disabled.</p>
         </div>
+        <details class="field" id="syncHistorySetup">
+          <summary>First-time sync setup (history only)</summary>
+          <p>Use only for a new empty work calendar. This saves a hidden history record in Google Drive; it does not import appointments.</p>
+          <label for="syncInitializeBackupFile">Select the verified empty-calendar backup JSON</label>
+          <input type="file" id="syncInitializeBackupFile" accept=".json,application/json">
+          <label class="check" for="syncInitializeApproval">
+            <input type="checkbox" id="syncInitializeApproval">
+            <span>I approve initializing sync history for the selected, empty work calendar. No appointments will be imported.</span>
+          </label>
+          <button type="button" id="syncInitializeHistoryButton" class="google-connect-button">Initialize history only</button>
+          <p id="syncInitializeStatus" class="google-connect-status" role="status" aria-live="polite">No history has been initialized by this control.</p>
+        </details>
         <section id="previewResult" class="preview-result" hidden aria-live="polite"></section>
         <div class="field">
             <label for="timezone">Timezone</label>
@@ -191,5 +203,10 @@
     <script src="sync-planner.js"></script>
     <script src="sync-readiness.js"></script>
     <script src="sync-readiness-ui.js"></script>
+    <script src="sync-browser-lock.js"></script>
+    <script src="sync-device-id.js"></script>
+    <script src="sync-first-run.js"></script>
+    <script src="sync-first-run-controller.js"></script>
+    <script src="sync-first-run-ui.js"></script>
 </body>
 </html>
