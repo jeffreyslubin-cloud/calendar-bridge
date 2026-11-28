@@ -1,6 +1,18 @@
 # Calendar Bridge sync engine — development safety contract
 
-Status: **prototype only; no calendar-writing path is enabled.**
+Status (current development branch): **explicitly approved, ONE-appointment live import test is wired into Chrome.** Full/batch synchronization, edits, deletes and unattended sync remain disabled. Earlier sections below document historical milestones and may describe previously disconnected prototypes.
+
+## Current one-event live-test boundary
+
+- The collapsed popup section **Controlled LIVE test — ONE appointment** first previews the specific Outlook event and chosen calendar without changing anything. A separate user-selected, checksum-verified empty-calendar backup and explicit one-event approval checkbox are mandatory before the write button can act.
+- Before any write, the UI repeats Google account verification, Outlook capture, full Google destination backup, and selected-event field comparison. The disconnected guard also verifies empty destination, saved backup, current first-run history root, history browser owner, unique Outlook identities, and an entirely unambiguous add-only plan.
+- Only one pending creation intent can be durably appended to Google Drive, followed by at most one Google Calendar events.insert POST with a deterministic ID. GET by ID must verify its ownership marker and fields before a final history snapshot is appended.
+- Any uncertain outcome stops; **do not click the live test again** after a pending/unknown result. A manual recovery path is required. The UI currently has no bulk-import button and cannot create 170 appointments.
+- All-day source events have exclusive end-date semantics, sent to Google as `start.date` and `end.date`, and recovered using exact day boundaries. Timed events continue to use `dateTime`.
+- The test does not automatically update, delete or re-create Google appointments. Multi-device writes are not supported. User must explicitly install this development version and approve the first live test.
+- The runtime integration has passed Node tests with mocked Google/Drive responses. **Real first appointment creation has not been performed yet.** Validate that before enabling batching.
+
+
 
 ## What exists now
 
