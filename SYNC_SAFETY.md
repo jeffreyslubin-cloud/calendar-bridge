@@ -2,6 +2,15 @@
 
 Status (current development branch): **explicitly approved, ONE-appointment live import test is wired into Chrome.** Full/batch synchronization, edits, deletes and unattended sync remain disabled. Earlier sections below document historical milestones and may describe previously disconnected prototypes.
 
+## User-approved remaining-appointment import (current development branch)
+
+- A new collapsed popup section **Import remaining appointments — LIVE** accepts the user's original verified zero-event Google calendar backup JSON. It reviews the entire current Outlook scan against the destination calendar and immutable Drive history, then requires explicit approval before any Calendar event POST.
+- The first 6 AM–6 AM appointment already imported is identified by its existing active UID→Google ID mapping, and is **never created again**. All additional imports use the same deterministic IDs, pending-intent journals, GET-by-ID verification, and durable active mappings as the successful one-event transaction.
+- Before **each** new appointment, the import reads the full target Google calendar and current Drive history, checks for manual edits, unexpected untracked events, unresolved pending records or changed calendar access, and stops if anything is unsafe. A single full Outlook extraction is frozen at batch start to avoid repeated UI scraping.
+- The popup displays progress and requires staying open. If closed, the durable history persists; restarting requires a fresh review and new explicit approval. A pending or ambiguous event must be investigated, not blindly retried.
+- The current UI can attempt up to 170 remaining appointments under a single approval, never touches the primary calendar, and never PATCHes or DELETEs events. It performs a final fresh Google/history check before declaring completion.
+- Unit/integration tests use mocked Google and Drive responses; **the multi-event import itself has not been live-tested yet**. It is not an unattended scheduler. Immutable journal costs rise with each appointment; this is a first migration, not routine background synchronization.
+
 ## Current one-event live-test boundary
 
 - The collapsed popup section **Controlled LIVE test — ONE appointment** first previews the specific Outlook event and chosen calendar without changing anything. A separate user-selected, checksum-verified empty-calendar backup and explicit one-event approval checkbox are mandatory before the write button can act.
