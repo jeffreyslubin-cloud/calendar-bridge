@@ -128,6 +128,21 @@
           <button id="syncOneWriteButton" type="button" class="google-connect-button" disabled>Import exactly ONE appointment (LIVE)</button>
           <p id="syncOneWriteStatus" class="google-connect-status" role="status" aria-live="polite">No Calendar appointment has been imported by this control.</p>
         </details>
+        <details class="field" id="syncBatchImport">
+          <summary>Import remaining appointments — LIVE</summary>
+          <p>Imports only appointments not already mapped in the selected Work Schedule calendar. Requires your original saved empty-calendar backup, a fresh review, and explicit approval. Keep this popup open during import; interrupted runs can be reviewed and resumed.</p>
+          <label for="syncBatchBackupFile">Original verified empty-calendar backup JSON</label>
+          <input id="syncBatchBackupFile" type="file" accept=".json,application/json">
+          <button type="button" class="google-connect-button" id="syncBatchPreviewButton">Review remaining import (no changes)</button>
+          <p id="syncBatchStatus" class="google-connect-status" role="status" aria-live="polite">No batch import started.</p>
+          <progress id="syncBatchProgress" value="0" max="170" style="width:100%"></progress>
+          <label class="check" for="syncBatchApprove">
+            <input type="checkbox" id="syncBatchApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I approve importing ONLY the remaining unmapped Outlook appointments into Work Schedule – Calendar Bridge. Existing events must remain unchanged.</span>
+          </label>
+          <button id="syncBatchStartButton" type="button" class="google-connect-button" disabled>Import remaining appointments (LIVE)</button>
+        </details>
         <section id="previewResult" class="preview-result" hidden aria-live="polite"></section>
         <div class="field">
             <label for="timezone">Timezone</label>
@@ -240,5 +255,7 @@
     <script src="sync-transaction-sandbox.js"></script>
     <script src="sync-live-one-guard.js"></script>
     <script src="sync-live-one-ui.js"></script>
+    <script src="sync-initial-batch.js"></script>
+    <script src="sync-initial-batch-ui.js"></script>
 </body>
 </html>
