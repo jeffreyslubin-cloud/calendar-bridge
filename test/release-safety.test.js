@@ -32,6 +32,10 @@ assert(scopes.includes('https://www.googleapis.com/auth/calendar.events'));
 assert(scopes.includes('https://www.googleapis.com/auth/calendar.calendarlist.readonly'));
 assert(scopes.includes('https://www.googleapis.com/auth/drive.appdata'));
 assert(!scopes.includes('https://www.googleapis.com/auth/calendar'));
+// Custom checkboxes hide the native input. The immediately following visual
+// .box element is mandatory, or the approval control is invisible.
+assert(/<input\\s+type="checkbox"\\s+id="syncInitializeApproval"\\s*>\\s*<span\\s+class="box"\\s+aria-hidden="true"><\\/span>/.test(html),
+    'First-run approval checkbox must have its visible custom box');
 assert(loadedScripts.includes('sync-first-run-ui.js'));
 assert(loadedScripts.includes('sync-first-run.js'));
 const firstRunCode=read('sync-first-run-ui.js');
