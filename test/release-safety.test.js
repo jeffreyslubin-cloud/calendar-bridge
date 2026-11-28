@@ -13,7 +13,6 @@ const loadedScripts=[...html.matchAll(/<script src="([^"]+)"><\/script>/g)]
 for(const forbidden of [
     'sync-insert-isolated.js',
     'sync-transaction-sandbox.js',
-    'sync-first-run.js',
     'sync-coordinator-sandbox.js'
 ]) {
     assert(!loadedScripts.includes(forbidden),'Chrome popup must not load '+forbidden);
@@ -33,6 +32,11 @@ assert(scopes.includes('https://www.googleapis.com/auth/calendar.events'));
 assert(scopes.includes('https://www.googleapis.com/auth/calendar.calendarlist.readonly'));
 assert(scopes.includes('https://www.googleapis.com/auth/drive.appdata'));
 assert(!scopes.includes('https://www.googleapis.com/auth/calendar'));
-console.log('✓ development-only Calendar writer and initial migration remain unreachable from Chrome');
+assert(loadedScripts.includes('sync-first-run-ui.js'));
+assert(loadedScripts.includes('sync-first-run.js'));
+const firstRunCode=read('sync-first-run-ui.js');
+assert(!/calendar\/v3\/calendars\/.*\/events/.test(firstRunCode));
+assert(!/insertOnce|events.insert|events.patch|events.delete/.test(firstRunCode));
+console.log('✓ Calendar event writer remains unreachable; history-only first-run UI allowed');
 console.log('✓ read-only UI and least-privilege requested scopes checked');
 console.log('All release safety gates passed.');
