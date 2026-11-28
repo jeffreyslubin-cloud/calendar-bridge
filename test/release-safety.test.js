@@ -14,6 +14,7 @@ for(const forbidden of [
     'sync-insert-isolated.js',
     'sync-transaction-sandbox.js',
     'sync-import-runner-sandbox.js',
+    'sync-import-driver-sandbox.js',
     'sync-coordinator-sandbox.js'
 ]) {
     assert(!loadedScripts.includes(forbidden),'Chrome popup must not load '+forbidden);
