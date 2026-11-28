@@ -3,16 +3,11 @@
 // NEVER implies permission to POST again. Finalize only after GET-by-ID verifies.
 (function(root) {
 'use strict';
+const shape=typeof module!=='undefined'&&module.exports?require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const normalize=x=>String(x||'').trim().replace(/\s+/g,' ').toLowerCase();
 function fieldsOf(source) {
-    if(!source||typeof source.summary!=='string'||!source.summary.trim()||
-        typeof source.start!=='string'||typeof source.end!=='string'||
-        !Number.isFinite(Date.parse(source.start))||
-        !Number.isFinite(Date.parse(source.end))||
-        Date.parse(source.end)<=Date.parse(source.start)) {
-        throw Error('Incomplete pending creation fields');
-    }
+    shape.kind(source);
     return {summary:source.summary,location:source.location||'',
         start:source.start,end:source.end};
 }
