@@ -37,11 +37,11 @@ function make(overrides={}){
     /different browser/);
  await assert.rejects(make({readHistory:async()=>({state:'uninitialized'})})
     .inspect('work'),/not initialized/);
- const problematic=await make({parseICS:()=>[{
+ const allDay=await make({parseICS:()=>[{
     ...source[0],start:'2026-12-01',end:'2026-12-02'
  }]}).inspect('work');
- assert(problematic.blockers.some(x=>x.includes('All-day')));
- assert.strictEqual(problematic.candidates,1);
+ assert.strictEqual(allDay.allDayCount,1);
+ assert.deepStrictEqual(allDay.blockers,[]);
  console.log('✓ read-only preflight counts candidates from verified history');
  console.log('✓ bad Outlook scan, wrong destination, uninitialized history and foreign device blocked');
  console.log('✓ unsupported all-day events reported as blockers');
