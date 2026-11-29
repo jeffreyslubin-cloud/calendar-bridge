@@ -154,9 +154,11 @@ function rig(n=170,mode='normal'){
   assert.equal(review.proposed.length,4);
   await assert.rejects(a.engine.run({review:{...review,proposed:review.proposed.slice(0,3)},
     approved:true}),/Complete exact-appointment approval list/);
-  await assert.rejects(a.engine.run({review:{...review,
+  const substituted=await a.engine.run({review:{...review,
     proposed:review.proposed.map((e,i)=>i===0?{...e,uid:'unknown'}:e)},
-    approved:true}),/Proposed appointments differ/);
+    approved:true});
+  assert.equal(substituted.state,'halted');
+  assert.match(substituted.reason,/Proposed appointments differ/);
   assert.equal(a.posts,0);assert.equal(a.appends,0);
   console.log('✓ missing or substituted proposal list cannot authorize writes');
  }
