@@ -4,7 +4,7 @@
 'use strict';
 async function verifySelection(backup,selectedCalendarId,backupTool) {
     if(!selectedCalendarId||selectedCalendarId==='primary')
-        throw Error('Select a dedicated non-primary destination calendar');
+        throw Error('Select a canonical Google calendar ID; the literal primary alias is not allowed');
     if(!backupTool||typeof backupTool.verify!=='function')
         throw Error('Backup verifier missing');
     await backupTool.verify(backup);
