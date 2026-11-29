@@ -150,8 +150,8 @@ assert(batchUI.includes('maxCreates:Math.min(reviewed.remaining,170)'));
 assert(batchUI.includes('Keep this popup open'));
 const batchCore=read('sync-initial-batch.js');
 assert(batchCore.includes("await backupVerifier.verifySelection"));
-assert(batchCore.includes('const finalGoogle=await live()'));
-assert(batchCore.includes('const finalState=await state()'));
+assert(batchCore.includes('const [finalGoogle,finalState]=await Promise.all([live(),state()])'),
+  'Final Google and Drive checks must both complete before import success');
 assert(batchCore.includes("result?.state!=='created-and-mapped'"));
 assert(!/method:\\s*['"](?:PATCH|DELETE)['"]/.test(batchCore));
 assert(!/\.delete\(|\.patch\(/.test(batchUI));
