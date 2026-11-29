@@ -101,6 +101,18 @@
           <button id="syncNowApplyButton" type="button" class="google-connect-button" disabled>Sync reviewed safe changes (LIVE)</button>
         </div>
 
+        <details class="field" id="bulkLiveValidation">
+          <summary>Experimental fast bulk import — small LIVE validation</summary>
+          <p>This is a controlled test of the new importer, NOT regular sync. It can create at most THREE currently new Outlook appointments in your selected Google calendar. It cannot update or delete anything. Only use after a fresh read-only review. Keep this popup open throughout the test.</p>
+          <button id="bulkLiveReviewButton" type="button" class="google-connect-button">Review fast-import test (NO changes)</button>
+          <p id="bulkLiveStatus" class="google-connect-status" role="status" aria-live="polite">No fast-import test reviewed. Regular sync above remains unchanged.</p>
+          <progress id="bulkLiveProgress" value="0" max="3" style="width:100%"></progress>
+          <label class="check" for="bulkLiveApprove">
+            <input type="checkbox" id="bulkLiveApprove">
+            <span>I explicitly approve creating up to THREE new appointments listed in the test review on my selected Google calendar. This is a LIVE test.</span>
+          </label>
+          <button id="bulkLiveApplyButton" type="button" class="google-connect-button" disabled>Run approved fast-import LIVE test (max 3)</button>
+        </details>
         <details class="field" id="syncAdvancedTools">
           <summary>Advanced setup, migration and recovery tools</summary>
         <div class="field">
@@ -346,5 +358,13 @@
     <script src="sync-routine-sync-ui.js"></script>
     <script src="sync-pending-recovery.js"></script>
     <script src="sync-pending-recovery-ui.js"></script>
+    <script src="sync-bulk-planner.js"></script>
+    <script src="sync-bulk-intent.js"></script>
+    <script src="sync-bulk-read-pool.js"></script>
+    <script src="sync-bulk-commit.js"></script>
+    <script src="sync-bulk-insert.js"></script>
+    <script src="sync-bulk-lock.js"></script>
+    <script src="sync-bulk-engine.js"></script>
+    <script src="sync-bulk-live-validation-ui.js"></script>
 </body>
 </html>
