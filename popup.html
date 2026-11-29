@@ -81,9 +81,9 @@
         </div>
 
         <div class="field">
-            <label for="googleCalendarId">Google calendar to compare</label>
+            <label for="googleCalendarId">Google work calendar</label>
             <input type="text" id="googleCalendarId" value="primary" placeholder="primary or calendar ID" spellcheck="false">
-            <small>“primary” checks your main Google calendar. For a separate Work Schedule calendar, enter its calendar ID from Google Calendar settings. Preview does not change either calendar.</small>
+            <small>Select the dedicated Work Schedule calendar ID, never primary. This selection is remembered in this browser.</small>
         </div>
         <div class="field" id="syncNow">
           <div class="field-label"><strong>Ongoing Outlook → Google synchronization</strong></div>
@@ -279,6 +279,7 @@
 
     <script src="host-check.js"></script>
     <script src="popup.js"></script>
+    <script src="sync-calendar-preference-ui.js"></script>
     <script src="google-connection.js"></script>
     <script src="preview-compare.js"></script>
     <script src="google-preview.js"></script>
