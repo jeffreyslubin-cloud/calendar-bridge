@@ -11,10 +11,10 @@ function validHistory(h) {
         throw new Error('Invalid sync history or missing account/calendar identity');
     }
     for (const [uid, value] of Object.entries(h.entries)) {
-        if (!uid || !value || !['active', 'excluded', 'pending'].includes(value.state) ||
+        if (!uid || !value || !['active', 'excluded', 'pending', 'update-pending'].includes(value.state) ||
             (value.state === 'pending' && (!value.googleId || !value.requested ||
                 !value.requested.start || !value.requested.end || !value.requested.summary)) ||
-            (value.state === 'active' && (!value.googleId || !value.lastSynced))) {
+            (value.state === 'update-pending' && (!value.googleId || !value.requested || !value.before ||\n                !value.requested.start || !value.requested.end || !value.requested.summary ||\n                !value.before.start || !value.before.end || !value.before.summary)) ||\n            (value.state === 'active' && (!value.googleId || !value.lastSynced))) {
             throw new Error('Invalid sync history entry');
         }
     }
