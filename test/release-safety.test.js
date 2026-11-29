@@ -63,6 +63,18 @@ assert(loadedScripts.includes('sync-initial-batch.js'));
 assert(loadedScripts.includes('sync-initial-batch-ui.js'));
 assert(loadedScripts.includes('sync-routine-review.js'));
 assert(loadedScripts.includes('sync-routine-review-ui.js'));
+assert(loadedScripts.includes('sync-routine-add.js'));
+assert(loadedScripts.includes('sync-routine-add-ui.js'));
+assert(html.includes('Sync new appointments (LIVE)'));
+assert(html.includes('<input type="checkbox" id="syncRoutineAddApprove">'));
+const addUI=read('sync-routine-add-ui.js');
+assert(addUI.includes('consent.checked!==true'));
+assert(addUI.includes('maxCreates:25'));
+const addCore=read('sync-routine-add.js');
+assert(addCore.includes('await backupTool.verify(g.backup)'));
+assert(addCore.includes("result?.state!=='created-and-mapped'"));
+assert(!/method:'(?:PATCH|DELETE)'/.test(addCore));
+
 assert(html.includes('Check ongoing synchronization (no changes)'));
 const routineUi=read('sync-routine-review-ui.js');
 assert(!routineUi.includes('insertOnce'));
