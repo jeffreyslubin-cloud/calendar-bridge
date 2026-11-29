@@ -80,7 +80,11 @@ function makeEngine({accountId,calendarId,deviceId,store,journal,
      newCount:plan.newEvents.length,counts:plan.counts,
      // Bounded confirmation list for explicit approval; not a write permit.
      preview:plan.newEvents.slice(0,3).map(e=>({uid:e.uid,
-       summary:e.summary,start:e.start,end:e.end}))};
+       summary:e.summary,start:e.start,end:e.end})),
+     // Full explicit review list. The 200-item bound matches the existing
+     // engine maximum (20 groups × 10 events). Never truncate approval.
+     proposed:plan.newEvents.length<=200?plan.newEvents.map(e=>({
+       uid:e.uid,summary:e.summary,start:e.start,end:e.end})):null};
  }
  async function run({review,approved,maxGroups=20,groupSize=10,onProgress}={}){
    if(approved!==true||review?.calendarId!==calendarId||
