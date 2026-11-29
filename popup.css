@@ -487,3 +487,19 @@ select {
 .preview-result ul { padding-left: 17px; }
 .preview-result li { margin: 3px 0; }
 .preview-result p { color: var(--muted); line-height: 1.4; }
+
+/* Review every proposed bulk appointment without expanding the popup offscreen. */
+#bulkLiveProposedPanel[hidden] { display: none; }
+#bulkLiveProposedPanel { display: flex; flex-direction: column; gap: 8px; }
+.bulk-proposed-list {
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 10px 14px 10px 32px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.bulk-proposed-list li { margin-bottom: 6px; }
