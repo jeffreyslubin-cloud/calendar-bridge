@@ -18,7 +18,7 @@ assert(html.includes('src="sync-backup-verify-ui.js"'));
  assert.strictEqual(valid.state,'backup-verified-for-selection');
  assert.strictEqual(valid.eventCount,1);
  await assert.rejects(Verify.verifySelection(actual,'other-calendar',service),/different/);
- await assert.rejects(Verify.verifySelection(actual,'primary',service),/non-primary/);
+ await assert.rejects(Verify.verifySelection(actual,'primary',service),/literal primary alias/);
  const tampered=JSON.parse(JSON.stringify(actual));
  tampered.events.push({id:'injected'});
  await assert.rejects(Verify.verifySelection(tampered,'dedicated-work',service),/checksum mismatch/);
