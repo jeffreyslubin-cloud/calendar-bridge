@@ -48,7 +48,7 @@ function rig(mode='normal'){
  };
  const saved={calendar:{id:'work',summary:'Work',accessRole:'owner'},events:[]};
  const backupVerifier={verifySelection:async b=>({
-    eventCount:b.events.length,calendarName:b.calendar.summary,checksum:'a'.repeat(64)})};
+    eventCount:b.events.length,activeEventCount:b.events.length,calendarName:b.calendar.summary,checksum:'a'.repeat(64)})};
  const captureGoogle=async()=>({
     calendar:{id:'work',summary:'Work',accessRole:'owner'},
     backup:{events:copy(google)},eventCount:google.length});
