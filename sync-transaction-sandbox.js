@@ -70,10 +70,12 @@ function makeTransaction({store,planner,journal,safety,recovery,intent,reader,wr
             const plan=planner.plan(outlookEvents,googleEvents,loaded.history,{
                 calendarId,completeOutlook:true,completeGoogle:true
             });
+            // Other events may have protected Google edits, source updates or
+            // verified-missing mappings. They must NEVER be overwritten by a
+            // creation, but they should not block an unrelated new UID.
+            // Ambiguous identities/adoptions still stop the whole operation.
             if(plan.actions.add.filter(e=>e.uid===source.uid).length!==1||
-                plan.actions.ambiguous.length||plan.actions.conflict.length||
-                plan.actions.verifyMissing.length||plan.actions.adopt.length||
-                plan.actions.updateCandidate.length)
+                plan.actions.ambiguous.length||plan.actions.adopt.length)
                 throw Error('Planner refused appointment creation');
             const proposed=await safety.prepareAdd(source,loaded.history,{
                 accountId,calendarId,completeOutlook:true,completeGoogle:true,
