@@ -1,4 +1,4 @@
-// Explicitly gated Slice 9 live validation. Maximum three new Outlook
+// Explicitly gated Slice 9 live validation. Up to 200 explicitly reviewed new Outlook
 // appointments per approval. Ordinary sync remains the default and untouched.
 document.addEventListener('DOMContentLoaded',()=>{
 'use strict';
@@ -14,10 +14,12 @@ if(!destination||!reviewButton||!applyButton||!approve||!status||!progress)retur
 let reviewed=null,recoveryReviewed=null,busy=false;
 function invalidate(){
  reviewed=null;approve.checked=false;applyButton.disabled=true;
+ const proposed=get('bulkLiveProposedPanel');
+ if(proposed)proposed.hidden=true;
  recoveryReviewed=null;
  if(recoveryApprove)recoveryApprove.checked=false;
  if(recoveryApplyButton)recoveryApplyButton.disabled=true;
- progress.value=0;progress.max=3;
+ progress.value=0;progress.max=1;
 }
 destination.addEventListener('input',invalidate);
 for(const key of ['timezone','exportDays','calendarName',
@@ -171,12 +173,25 @@ reviewButton.addEventListener('click',async()=>{
      status.textContent='No NEW appointments to import. Your existing Google appointments are unchanged. '+profiler.format();
      return;
    }
+   if(review.newCount>200||!Array.isArray(review.proposed)||
+     review.proposed.length!==review.newCount)
+     throw Error('More than 200 new appointments: use a smaller Outlook range and review again');
    reviewed={...review,accountId:acct};
-   const first=review.preview.map(x=>x.summary+' ('+x.start+')').join('; ');
-   status.textContent='LIVE TEST ONLY: '+review.newCount+
-     ' new appointment(s) found. Up to '+Math.min(3,review.newCount)+
-     ' will be created in your selected Google calendar: '+first+
-     '. All other appointments remain unchanged. '+profiler.format();
+   const list=get('bulkLiveProposedList');
+   if(!list)throw Error('Complete approval list unavailable');
+   list.replaceChildren();
+   for(const [i,e] of review.proposed.entries()){
+     const line=document.createElement('li');
+     line.textContent=(i+1)+'. '+e.summary+' — '+e.start+
+       (e.end?' to '+e.end:'');
+     list.appendChild(line);
+   }
+   get('bulkLiveProposedPanel').hidden=false;
+   progress.max=review.newCount;
+   status.textContent='BULK IMPORT REVIEW: '+review.newCount+
+     ' NEW appointment(s). Inspect the complete list below. '+
+     'Existing appointments, manual edits and deletions will be unchanged. '+
+     profiler.format();
    applyButton.disabled=false;
  }catch(e){
    status.textContent='Review stopped: '+(e?.message||String(e))+
@@ -186,31 +201,31 @@ reviewButton.addEventListener('click',async()=>{
 applyButton.addEventListener('click',async()=>{
  if(busy||!reviewed||!approve.checked||
    reviewed.calendarId!==destination.value.trim()){
-   status.textContent='Review exact appointments and approve the test first.';
+   status.textContent='Review the complete appointment list and approve the import first.';
    return;
  }
  const review=reviewed;invalidate();busy=true;
  reviewButton.disabled=true;applyButton.disabled=true;
  let confirmed=0;
- status.textContent='LIVE TEST running: max THREE new appointments. Keep popup open…';
+ status.textContent='Bulk import running: '+review.newCount+' approved new appointments. Keep popup open…';
  try{
    const t=await token(),acct=await account(t);
    if(acct!==review.accountId)throw Error('Google account changed');
    const {engine,profiler}=await setup(t,acct,review.calendarId);
    const result=await engine.run({review,approved:true,
-     maxGroups:1,groupSize:3,onProgress:p=>{
+     maxGroups:Math.ceil(review.newCount/10),groupSize:10,onProgress:p=>{
        confirmed=p.created;progress.value=confirmed;
        status.textContent='Confirmed '+confirmed+
-         ' Google appointment(s) in the live test…';
+         ' of '+review.newCount+' approved Google appointments…';
      }});
-   status.textContent='Live bulk test '+result.state+': '+
+   status.textContent='Bulk import '+result.state+': '+
      result.created+' verified and mapped. '+
      (result.state==='halted'?'STOP: '+result.reason+
       '. Recover pending items before attempting any additional sync.':
       'Review your Google calendar and rerun read-only sync review.')+
       ' '+profiler.format();
  }catch(e){
-   status.textContent='Live test STOPPED after up to '+confirmed+
+   status.textContent='Bulk import STOPPED after '+confirmed+
      ' confirmed: '+(e.message||String(e))+
      '. Do not retry blindly; inspect pending history.';
  }finally{busy=false;reviewButton.disabled=false;}
