@@ -31,8 +31,9 @@ document.addEventListener('DOMContentLoaded',()=>{
                 anchor.remove();
                 setTimeout(()=>URL.revokeObjectURL(url),60000);
             }
+            const active=window.CalendarBridgeGoogleEventView.active(result.backup.events).length;
             status.textContent='Backup prepared: '+result.eventCount+
-                ' events from '+result.calendar.summary+
+                ' records ('+active+' active appointments) from '+result.calendar.summary+
                 '. Save the downloaded JSON somewhere safe. No appointments changed.';
         }catch(e){
             status.textContent='Backup failed: '+(e?.message||String(e))+
