@@ -93,13 +93,21 @@ function legacyCost(n,latency){
  ];
  for(const s of scenarios){
   const b=scenario(s.n,s);
-  const review=await b.engine.inspect();
+  let review=await b.engine.inspect();
   assert.equal(review.newCount,s.n);
-  const result=await b.engine.run({review,approved:true,groupSize:s.groupSize});
-  assert.equal(result.state,'complete',s.name);
-  assert.equal(result.created,s.n,s.name);
+  let imported=0,completedGroups=0,result;
+  do{
+   result=await b.engine.run({review,approved:true,groupSize:s.groupSize});
+   assert.ok(['complete','limit-reached'].includes(result.state),s.name);
+   imported+=result.created;completedGroups+=result.groups;
+   if(result.state==='limit-reached'){
+     review=await b.engine.inspect();
+     assert.equal(review.newCount,s.n-imported,s.name);
+   }
+  }while(result.state==='limit-reached');
+  assert.equal(imported,s.n,s.name);
   const expectedGroups=Math.ceil(s.n/s.groupSize);
-  assert.equal(result.groups,expectedGroups,s.name);
+  assert.equal(completedGroups,expectedGroups,s.name);
   assert.equal(b.calls.batchPost,expectedGroups,s.name);
   assert.equal(b.calls.historyAppend,expectedGroups*2,s.name);
   assert.equal(b.calls.calendarWrites,s.n,s.name);
