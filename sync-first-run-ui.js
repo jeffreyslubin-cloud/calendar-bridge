@@ -51,7 +51,7 @@ document.addEventListener('DOMContentLoaded',()=>{
      const service=window.CalendarBridgeBackup.makeBackup(fetch,token);
      const verified=await window.CalendarBridgeBackupVerify.verifySelection(
        backup,id,service);
-     if(verified.eventCount!==0)throw Error('Destination backup is not empty');
+     if(verified.activeEventCount!==0)throw Error('Destination backup contains active appointments');
      const accountResponse=await fetch(
        'https://www.googleapis.com/calendar/v3/users/me/calendarList/primary?fields=id',
        {method:'GET',cache:'no-store',headers:{Authorization:'Bearer '+token}});
