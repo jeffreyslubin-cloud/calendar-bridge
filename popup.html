@@ -101,6 +101,17 @@
           <button id="syncNowApplyButton" type="button" class="google-connect-button" disabled>Sync reviewed safe changes (LIVE)</button>
         </div>
 
+        <details class="field" id="deviceHandover">
+          <summary>Repair sync ownership after reinstall — advanced</summary>
+          <p>Only use after reinstalling Calendar Bridge. This inspects the existing Drive history and a checksum-verified Google Calendar backup. No appointments will be created, edited, or deleted. A separate explicit approval is needed to assign the current browser as history writer.</p>
+          <button id="deviceHandoverReviewButton" type="button" class="google-connect-button">Check history ownership (NO changes)</button>
+          <p id="deviceHandoverStatus" class="google-connect-status" role="status" aria-live="polite">No device ownership review performed.</p>
+          <label class="check" for="deviceHandoverApprove">
+            <input type="checkbox" id="deviceHandoverApprove">
+            <span>I confirm this is my intended Google account/calendar and authorize transferring ONLY the existing history writer identity to this browser. Keep all appointments and mappings unchanged.</span>
+          </label>
+          <button id="deviceHandoverTransferButton" type="button" class="google-connect-button" disabled>Transfer verified history ownership (NO Calendar writes)</button>
+        </details>
         <details class="field" id="bulkLiveValidation">
           <summary>Experimental fast bulk import — small LIVE validation</summary>
           <p>This is a controlled test of the new importer, NOT regular sync. It can create at most THREE currently new Outlook appointments in your selected Google calendar. It cannot update or delete anything. Only use after a fresh read-only review. Keep this popup open throughout the test.</p>
@@ -374,6 +385,8 @@
     <script src="sync-bulk-lock.js"></script>
     <script src="sync-bulk-engine.js"></script>
     <script src="sync-bulk-recovery.js"></script>
+    <script src="sync-device-handover.js"></script>
+    <script src="sync-device-handover-ui.js"></script>
     <script src="sync-bulk-live-validation-ui.js"></script>
 </body>
 </html>
