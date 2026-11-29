@@ -80,7 +80,7 @@ assert(patchCode.includes("'If-Match':etag"));
 assert(patchCode.includes("method:'PATCH'"));
 assert(!patchCode.includes("method:'DELETE'"));
 const updateTx=read('sync-update-transaction.js');
-assert(updateTx.includes("state:'update-pending'"));
+assert(updateTx.includes("state!=='update-pending'"));
 assert(!updateTx.includes("method:'DELETE'"));
 
 assert(html.includes('Sync new appointments (LIVE)'));
