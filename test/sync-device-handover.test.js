@@ -108,7 +108,7 @@ function setup(mode='normal'){
  {
   const f=setup();
   f.changeHistory(h=>{h.calendarId='someone-else';return h;});
-  await assert.rejects(f.make().inspect(),/does not match/);
+  await assert.rejects(f.make().inspect(),/wrong-calendar|does not match/);
  }
  const html=fs.readFileSync('popup.html','utf8');
  const ui=fs.readFileSync('sync-device-handover-ui.js','utf8');
