@@ -16,11 +16,15 @@ for(const id of ids){
 assert.ok(html.indexOf('id="googleCalendarId"')<
  html.indexOf('id="syncNowReviewButton"'));
 assert.ok(html.indexOf('id="syncNowReviewButton"')<
- html.indexOf('id="syncSourceOptions"'));
+ html.indexOf('id="bulkLiveValidation"'));
+assert.ok(html.indexOf('id="bulkLiveValidation"')<
+ html.indexOf('id="syncSettings"'));
+assert.ok(html.indexOf('id="syncSettings"')<
+ html.indexOf('id="syncMaintenance"'));
 assert.ok(html.indexOf('id="syncSourceOptions"')<
  html.indexOf('id="syncMaintenance"'));
 const maintenance=html.slice(html.indexOf('id="syncMaintenance"'));
-for(const id of ['deviceHandover','bulkLiveValidation','syncAdvancedTools',
+for(const id of ['deviceHandover','syncAdvancedTools',
  'legacyExportMethods','legacyExportActions','runButton']){
  assert.match(maintenance,new RegExp('id="'+id+'"'));
 }
@@ -29,6 +33,9 @@ for(const id of ['syncNowApprove','deviceHandoverApprove','bulkLiveApprove',
  assert.match(html,new RegExp('<input type="checkbox" id="'+id+
   '">\\s*<span class="box"'));
 }
-assert.match(html,/<button id="syncNowApplyButton"[^>]*disabled/);
-assert.match(html,/<button id="bulkLiveApplyButton"[^>]*disabled/);
-console.log('PASS: primary sync visible first, maintenance collapsed, all legacy controls preserved');
+assert.match(html,/<button id="syncNowApplyButton"[^>]*disabled hidden/);
+assert.match(html,/<label class="check sync-consent" for="syncNowApprove" hidden>/);
+assert.match(html,/<label class="check sync-consent" for="bulkLiveApprove" hidden>/);
+assert.match(html,/<details class="field sync-large-import" id="bulkLiveValidation">/);
+assert.match(html,/<button id="bulkLiveApplyButton"[^>]*disabled hidden/);
+console.log('PASS: everyday sync first, bulk import secondary, approval hidden until review, maintenance collapsed');
