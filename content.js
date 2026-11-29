@@ -322,8 +322,9 @@ class CalendarLiberator {
             throw new Error('Could not find Today button');
         }
 
+        const priorRange = this.getCurrentDateRange();
         todayButton.click();
-        await this.waitForNavigation();
+        await this.waitForNavigation(priorRange);
     }
 
     findTodayButton() {
@@ -359,8 +360,9 @@ class CalendarLiberator {
             throw new Error('Could not find previous week button');
         }
 
+        const priorRange = this.getCurrentDateRange();
         prevButton.click();
-        await this.waitForNavigation();
+        await this.waitForNavigation(priorRange);
     }
 
     async navigateNextWeek() {
@@ -370,8 +372,9 @@ class CalendarLiberator {
             throw new Error('Could not find next week button');
         }
 
+        const priorRange = this.getCurrentDateRange();
         nextButton.click();
-        await this.waitForNavigation();
+        await this.waitForNavigation(priorRange);
     }
 
     findDateRangeButton() {
@@ -1137,8 +1140,28 @@ class CalendarLiberator {
         await this.sleep(1000); // Wait for UI to update
     }
 
-    async waitForNavigation() {
-        await this.sleep(1500); // Wait for navigation to complete
+    async waitForNavigation(priorRange) {
+        // Prefer an observable date-range change to the fixed 1.5s delay.
+        // A missing/unreliable label or a no-op Today click retains the old wait.
+        if (!priorRange || priorRange === 'Unknown date range') {
+            await this.sleep(1500);
+            return;
+        }
+
+        const startedAt = Date.now();
+        const timeoutMs = 1500;
+        const pollMs = 75;
+        while (Date.now() - startedAt < timeoutMs) {
+            const currentRange = this.getCurrentDateRange();
+            if (currentRange !== 'Unknown date range' && currentRange !== priorRange) {
+                // Allow Outlook to begin rendering the new week's events.
+                // collectCurrentWeekEvents separately waits for event hydration.
+                await this.sleep(200);
+                return;
+            }
+            await this.sleep(pollMs);
+        }
+        // If the label never changes, the original navigation delay has elapsed.
     }
 
     async waitForCalendarLoad() {
