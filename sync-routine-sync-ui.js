@@ -55,16 +55,28 @@ async function outlookPreview(){
   });
 }
 async function makeService(t,acct,calendarId){
+  const profiler=window.CalendarBridgeSyncProfiler.makeProfiler();
+  const timed=(name,run)=>profiler.measure(name,run);
   const journal=window.CalendarBridgeHistoryJournal;
-  const store=window.CalendarBridgeDriveJournal.makeStore(
+  const rawStore=window.CalendarBridgeDriveJournal.makeStore(
     fetch,t,journal,()=>crypto.randomUUID());
+  const store=profiler.wrap(
+    profiler.wrap(rawStore,'read','history-read'),
+    'append','history-append');
   const backup=window.CalendarBridgeBackup.makeBackup(fetch,t);
   const deviceId=await window.CalendarBridgeDeviceIdentity.makeIdentity(
     chrome.storage.local,()=>crypto.randomUUID(),navigator.locks).getOrCreate();
   const lock=window.CalendarBridgeBrowserLock.makeLock(navigator.locks);
-  const reader=window.CalendarBridgeReadAdapter.makeReader(fetch,t,calendarId);
-  const writer=window.CalendarBridgeIsolatedInsert.makeWriter(fetch,t,calendarId);
-  const patcher=window.CalendarBridgeIsolatedPatch.makePatcher(fetch,t,calendarId);
+  const reader=profiler.wrap(
+    window.CalendarBridgeReadAdapter.makeReader(fetch,t,calendarId),
+    'getById','calendar-lookup');
+  const writer=profiler.wrap(
+    window.CalendarBridgeIsolatedInsert.makeWriter(fetch,t,calendarId),
+    'insertOnce','calendar-create');
+  const patcher=profiler.wrap(
+    window.CalendarBridgeIsolatedPatch.makePatcher(fetch,t,calendarId),
+    'patchOnce','calendar-update');
+  const verifiedBackup=profiler.wrap(backup,'verify','google-verify');
   const createTransaction=authorization=>
     window.CalendarBridgeTransactionSandbox.makeTransaction({
       store,planner:window.CalendarBridgeSync,journal,
@@ -85,14 +97,16 @@ async function makeService(t,acct,calendarId){
       deviceId,writeGate:window.CalendarBridgeWriteGate,
       authorization,runExclusive:(a,c,fn)=>lock.runExclusive(a,c,fn)
     });
-  return window.CalendarBridgeRoutineSync.makeSync({
-    accountId:acct,calendarId,deviceId,outlookPreview,
+  const sync=window.CalendarBridgeRoutineSync.makeSync({
+    accountId:acct,calendarId,deviceId,
+    outlookPreview:()=>timed('outlook',outlookPreview),
     parseICS:window.CalendarBridgePreview.parseICS,
-    captureGoogle:id=>backup.capture(id),store,journal,
-    planner:window.CalendarBridgeSync,
-    backupTool:backup,writeGate:window.CalendarBridgeWriteGate,
+    captureGoogle:id=>timed('google',()=>backup.capture(id)),
+    store,journal,planner:window.CalendarBridgeSync,
+    backupTool:verifiedBackup,writeGate:window.CalendarBridgeWriteGate,
     createTransaction,updateTransaction
   });
+  return {sync,profiler};
 }
 reviewButton.addEventListener('click',async()=>{
   if(busy)return;
@@ -103,7 +117,7 @@ reviewButton.addEventListener('click',async()=>{
     if(!calendarId||calendarId==='primary')
       throw Error('Select your dedicated Work Schedule calendar');
     const t=await token(),acct=await account(t);
-    const sync=await makeService(t,acct,calendarId);
+    const {sync,profiler}=await makeService(t,acct,calendarId);
     const result=await sync.inspect();
     review={...result,accountId:acct,calendarId};
     const total=result.newCount+result.updateCount;
@@ -116,7 +130,8 @@ reviewButton.addEventListener('click',async()=>{
       result.historyOutsideWindow+' mapped events outside Outlook export window.'+
       (total?' Approve to apply up to 25 safe changes.':
         ' Already synchronized; no changes required.')+
-      ' No events changed during review.';
+      ' No events changed during review. '+
+      profiler.format();
     applyButton.disabled=total===0;
   }catch(e){
     status.textContent='Sync review stopped: '+(e?.message||String(e))+
@@ -137,7 +152,7 @@ applyButton.addEventListener('click',async()=>{
     const t=await token(),acct=await account(t);
     if(acct!==approvedReview.accountId)
       throw Error('Google account changed since review');
-    const sync=await makeService(t,acct,approvedReview.calendarId);
+    const {sync,profiler}=await makeService(t,acct,approvedReview.calendarId);
     const result=await sync.run({
       review:approvedReview,approved:true,maxWrites:25,
       onProgress:p=>{
@@ -152,15 +167,18 @@ applyButton.addEventListener('click',async()=>{
       status.textContent='Sync complete: '+result.added+' new and '+
         result.updated+' updated. '+result.skippedGoogleEdits+
         ' Google edits preserved, '+result.preservedGoogleDeletions+
-        ' deleted/missing Google events untouched.';
+        ' deleted/missing Google events untouched. '+
+        profiler.format();
     else if(result.state==='limit-reached')
       status.textContent='Synced '+result.added+' new and '+
         result.updated+' updated; '+result.remaining+
-        ' safe changes remain. Review again to continue.';
+        ' safe changes remain. Review again to continue. '+
+        profiler.format();
     else
       status.textContent='Sync stopped after '+result.added+' new and '+
         result.updated+' updated: '+result.reason+
-        '. Do not retry blindly; inspect history if a write is pending.';
+        '. Do not retry blindly; inspect history if a write is pending. '+
+        profiler.format();
   }catch(e){
     status.textContent='Sync stopped after up to '+added+' new and '+
       updated+' updated: '+(e?.message||String(e))+
