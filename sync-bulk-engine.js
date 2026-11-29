@@ -77,7 +77,10 @@ function makeEngine({accountId,calendarId,deviceId,store,journal,
    return {calendarId,headId:s.head.fileId,
      sourceDigest:sourceKey(events),googleDigest:googleKey(g),
      ready:plan.ready,blockers:plan.blockers,
-     newCount:plan.newEvents.length,counts:plan.counts};
+     newCount:plan.newEvents.length,counts:plan.counts,
+     // Bounded confirmation list for explicit approval; not a write permit.
+     preview:plan.newEvents.slice(0,3).map(e=>({uid:e.uid,
+       summary:e.summary,start:e.start,end:e.end}))};
  }
  async function run({review,approved,maxGroups=20,groupSize=10,onProgress}={}){
    if(approved!==true||review?.calendarId!==calendarId||
