@@ -199,6 +199,18 @@
           </label>
           <button id="syncDeletionRecordButton" type="button" class="google-connect-button" disabled>Record ONE verified Google deletion</button>
         </details>
+          <details class="field" id="syncPendingRecovery">
+            <summary>Recover interrupted sync (GET-only)</summary>
+            <p>For a previous interrupted create or update: verify the existing Google event and finalize its history. Never creates, changes, or deletes an event.</p>
+            <button id="syncRecoveryPreviewButton" type="button" class="google-connect-button">Review pending operation</button>
+            <p id="syncRecoveryStatus" class="google-connect-status" role="status" aria-live="polite">No pending operation reviewed.</p>
+            <label class="check" for="syncRecoveryApprove">
+              <input type="checkbox" id="syncRecoveryApprove">
+              <span class="box" aria-hidden="true"></span>
+              <span>I approve verifying the pending Google event by ID and recording its existing state in history. No new event writes.</span>
+            </label>
+            <button id="syncRecoveryRunButton" type="button" class="google-connect-button" disabled>Reconcile ONE pending event (GET-only)</button>
+          </details>
         </details>
         <section id="previewResult" class="preview-result" hidden aria-live="polite"></section>
         <div class="field">
@@ -328,5 +340,7 @@
     <script src="sync-confirm-google-deletion-ui.js"></script>
     <script src="sync-routine-sync.js"></script>
     <script src="sync-routine-sync-ui.js"></script>
+    <script src="sync-pending-recovery.js"></script>
+    <script src="sync-pending-recovery-ui.js"></script>
 </body>
 </html>
