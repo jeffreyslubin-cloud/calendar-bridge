@@ -12,7 +12,7 @@ const tool={verify:async()=>true};
 (async()=>{
   const receipt=await BackupVerify.verifySelection(backup,accountId,tool);
   assert.equal(receipt.calendarId,accountId);
-  await assert.rejects(BackupVerify.verifySelection(backup,'primary',tool),/non-primary/);
+  await assert.rejects(BackupVerify.verifySelection(backup,'primary',tool),/literal primary alias/);
   const permit={schema:1,userApproved:true,accountId,calendarId:accountId,
     calendarName:'Personal',
     destination:{id:accountId,summary:'Personal',accessRole:'owner'},
