@@ -6,10 +6,17 @@ const get=id=>document.getElementById(id);
 const destination=get('googleCalendarId'),reviewButton=get('bulkLiveReviewButton');
 const applyButton=get('bulkLiveApplyButton'),approve=get('bulkLiveApprove');
 const status=get('bulkLiveStatus'),progress=get('bulkLiveProgress');
+const recoveryReviewButton=get('bulkRecoveryReviewButton');
+const recoveryApplyButton=get('bulkRecoveryApplyButton');
+const recoveryApprove=get('bulkRecoveryApprove');
+const recoveryStatus=get('bulkRecoveryStatus');
 if(!destination||!reviewButton||!applyButton||!approve||!status||!progress)return;
-let reviewed=null,busy=false;
+let reviewed=null,recoveryReviewed=null,busy=false;
 function invalidate(){
  reviewed=null;approve.checked=false;applyButton.disabled=true;
+ recoveryReviewed=null;
+ if(recoveryApprove)recoveryApprove.checked=false;
+ if(recoveryApplyButton)recoveryApplyButton.disabled=true;
  progress.value=0;progress.max=3;
 }
 destination.addEventListener('input',invalidate);
@@ -122,8 +129,8 @@ async function setup(t,acct,calendarId){
       throw Error('Google backup changed or incomplete');
    await backup.verify(g.backup);
    const active=window.CalendarBridgeGoogleEventView.active(g.backup.events);
-   if(active.length!==googleEvents.length||
-      active.some(x=>!googleEvents.some(y=>y.id===x.id)))
+   if(window.CalendarBridgeBulkEngine.googleKey(active)!==
+      window.CalendarBridgeBulkEngine.googleKey(googleEvents))
       throw Error('Google changed during batch approval');
    const permit={schema:1,userApproved:true,accountId:acct,calendarId,
       calendarName:g.calendar.summary,
@@ -136,12 +143,16 @@ async function setup(t,acct,calendarId){
         outlookCount:events.length,googleCount:active.length}};
    window.CalendarBridgeWriteGate.assertAuthorized(permit,acct,calendarId);
  }
+ const recovery=window.CalendarBridgeBulkRecovery.makeRecovery({
+   accountId:acct,calendarId,deviceId,store,journal,reader,committer,
+   readGoogle,subtle:crypto.subtle,runExclusive:scope.run
+ });
  const engine=window.CalendarBridgeBulkEngine.makeEngine({
    accountId:acct,calendarId,deviceId,store,journal,
    readOutlook,readGoogle,reader,stager,committer,writer,
    subtle:crypto.subtle,runExclusive:scope.run,authorizeGroup
  });
- return {engine,profiler};
+ return {engine,recovery,profiler};
 }
 reviewButton.addEventListener('click',async()=>{
  if(busy)return;
@@ -204,4 +215,56 @@ applyButton.addEventListener('click',async()=>{
      '. Do not retry blindly; inspect pending history.';
  }finally{busy=false;reviewButton.disabled=false;}
 });
+
+if(recoveryReviewButton&&recoveryApplyButton&&recoveryApprove&&recoveryStatus){
+ recoveryReviewButton.addEventListener('click',async()=>{
+  if(busy)return;
+  invalidate();busy=true;recoveryReviewButton.disabled=true;
+  recoveryStatus.textContent='Inspecting pending Google IDs (read-only)…';
+  try{
+   const calendarId=destination.value.trim();
+   if(!calendarId||calendarId==='primary')throw Error('Select resolved calendar ID');
+   const t=await token(),acct=await account(t);
+   const {recovery,profiler}=await setup(t,acct,calendarId);
+   const review=await recovery.inspect();
+   if(review.updatePending)throw Error('Pending updates need ordinary recovery');
+   if(!review.count){
+    recoveryStatus.textContent='No pending new appointments to recover. '+profiler.format();
+    return;
+   }
+   if(review.count>10)
+    throw Error('More than ten pending appointments; manual review required');
+   recoveryReviewed={...review,accountId:acct};
+   recoveryStatus.textContent='Pending creations: '+review.count+
+     '. This recovery ONLY checks Google events by ID and records verified mappings. '+
+     'It NEVER creates appointments. '+profiler.format();
+   recoveryApplyButton.disabled=false;
+  }catch(e){
+   recoveryStatus.textContent='Recovery review stopped: '+(e.message||String(e));
+  }finally{busy=false;recoveryReviewButton.disabled=false;}
+ });
+ recoveryApplyButton.addEventListener('click',async()=>{
+  if(busy||!recoveryReviewed||!recoveryApprove.checked||
+     recoveryReviewed.calendarId!==destination.value.trim()){
+   recoveryStatus.textContent='Review pending items and explicitly approve recovery.';
+   return;
+  }
+  const review=recoveryReviewed;
+  invalidate();busy=true;recoveryReviewButton.disabled=true;
+  recoveryStatus.textContent='Reconciling Google events by ID; no new writes…';
+  try{
+   const t=await token(),acct=await account(t);
+   if(acct!==review.accountId)throw Error('Google account changed');
+   const {recovery,profiler}=await setup(t,acct,review.calendarId);
+   const result=await recovery.recover({review,approved:true});
+   recoveryStatus.textContent='GET-only recovery '+result.state+': '+
+    result.verified+' mapping(s) confirmed; '+result.unresolved.length+
+    ' still unresolved. '+profiler.format();
+  }catch(e){
+   recoveryStatus.textContent='Recovery STOPPED: '+(e.message||String(e))+
+    '. Do not start a new bulk import until pending items are resolved.';
+  }finally{busy=false;recoveryReviewButton.disabled=false;}
+ });
+}
+
 });
