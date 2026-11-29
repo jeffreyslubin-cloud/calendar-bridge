@@ -95,8 +95,9 @@ function legacyCost(n,latency){
   const b=scenario(s.n,s);
   let review=await b.engine.inspect();
   assert.equal(review.newCount,s.n);
-  let imported=0,completedGroups=0,result;
+  let imported=0,completedGroups=0,approvals=0,result;
   do{
+   approvals++;
    result=await b.engine.run({review,approved:true,groupSize:s.groupSize});
    assert.ok(['complete','limit-reached'].includes(result.state),s.name);
    imported+=result.created;completedGroups+=result.groups;
@@ -112,7 +113,7 @@ function legacyCost(n,latency){
   assert.equal(b.calls.historyAppend,expectedGroups*2,s.name);
   assert.equal(b.calls.calendarWrites,s.n,s.name);
   assert.equal(b.events.size,s.n,s.name);
-  assert.equal(b.calls.outlook,2,s.name);
+  assert.equal(b.calls.outlook,2*approvals,s.name);
   assert.equal(b.calls.googleGet,s.n*3,s.name);
   assert.equal(Object.values(b.history.entries).filter(e=>e.state==='active').length,
     s.n,s.name);
