@@ -10,6 +10,8 @@ const safety=typeof module!=='undefined'&&module.exports?
  require('./sync-create-safety.js'):root.CalendarBridgeCreateSafety;
 const recovery=typeof module!=='undefined'&&module.exports?
  require('./sync-create-recovery.js'):root.CalendarBridgeCreateRecovery;
+const reads=typeof module!=='undefined'&&module.exports?
+ require('./sync-bulk-read-pool.js'):root.CalendarBridgeBulkReadPool;
 function makeCommitter({accountId,calendarId,deviceId,store,journal,planner,
                        reader,subtle,runExclusive}={}){
  if(!accountId||!calendarId||calendarId==='primary'||!deviceId||
@@ -54,15 +56,19 @@ function makeCommitter({accountId,calendarId,deviceId,store,journal,planner,
      }
      // Each result is an authoritative GET-by-ID. The Google event must have
      // matching ownership markers and unchanged requested fields.
-     let next=loaded.history;
-     for(const item of selected){
+     const verified=await reads.map(selected,async item=>{
        const result=await reader.getById(item.id);
        if(result?.state!=='found')
          throw Error('Google event not independently confirmed; leave pending');
-       const verified=recovery.inspectRecoveredEvent(item.id,item.source,result.event);
-       if(verified.state!=='safe-to-record-existing')
-         throw Error(verified.reason||'Google event mismatch; leave pending');
-       next=intent.complete(next,item.uid,item.id,verified,journal.validHistory);
+       const checked=recovery.inspectRecoveredEvent(item.id,item.source,result.event);
+       if(checked.state!=='safe-to-record-existing')
+         throw Error(checked.reason||'Google event mismatch; leave pending');
+       return checked;
+     });
+     let next=loaded.history;
+     for(let i=0;i<selected.length;i++){
+       const item=selected[i];
+       next=intent.complete(next,item.uid,item.id,verified[i],journal.validHistory);
      }
      journal.validHistory(next);
      // ONE durable append for the whole verified group.
