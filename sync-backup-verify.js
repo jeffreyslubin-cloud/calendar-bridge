@@ -2,6 +2,8 @@
 // This module cannot authorize a sync on its own and has no API writes.
 (function(root){
 'use strict';
+const eventView=typeof module!=='undefined'&&module.exports?
+  require('./sync-google-event-view.js'):root.CalendarBridgeGoogleEventView;
 async function verifySelection(backup,selectedCalendarId,backupTool) {
     if(!selectedCalendarId||selectedCalendarId==='primary')
         throw Error('Select a canonical Google calendar ID; the literal primary alias is not allowed');
@@ -20,6 +22,7 @@ async function verifySelection(backup,selectedCalendarId,backupTool) {
         calendarId:backup.calendar.id,
         calendarName:backup.calendar.summary,
         eventCount:backup.events.length,
+        activeEventCount:eventView.active(backup.events).length,
         checksum:backup.checksum.value,
         state:'backup-verified-for-selection'
     };
