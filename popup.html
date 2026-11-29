@@ -171,6 +171,18 @@
           </label>
           <button id="syncUpdateRunButton" type="button" class="google-connect-button" disabled>Apply ONE reviewed Outlook change (LIVE)</button>
         </details>
+        <details class="field" id="syncDeletionExclude">
+          <summary>Preserve a Google-deleted appointment</summary>
+          <p>If you manually deleted an imported Google appointment, confirm its permanent exclusion so Calendar Bridge will never recreate it. This saves history only and never deletes Google events.</p>
+          <button id="syncDeletionPreviewButton" type="button" class="google-connect-button">Review missing imported events (no changes)</button>
+          <p id="syncDeletionStatus" class="google-connect-status" role="status" aria-live="polite">No manual deletions reviewed.</p>
+          <label class="check" for="syncDeletionApprove">
+            <input type="checkbox" id="syncDeletionApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I intentionally deleted the specific Google event shown above. Record it as permanently excluded from future imports.</span>
+          </label>
+          <button id="syncDeletionRecordButton" type="button" class="google-connect-button" disabled>Record ONE verified Google deletion</button>
+        </details>
         <section id="previewResult" class="preview-result" hidden aria-live="polite"></section>
         <div class="field">
             <label for="timezone">Timezone</label>
@@ -294,5 +306,7 @@
     <script src="sync-update-transaction.js"></script>
     <script src="sync-routine-update.js"></script>
     <script src="sync-routine-update-ui.js"></script>
+    <script src="sync-confirm-google-deletion.js"></script>
+    <script src="sync-confirm-google-deletion-ui.js"></script>
 </body>
 </html>
