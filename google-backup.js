@@ -49,7 +49,7 @@ function makeBackup(fetchFn,token,{subtle=globalThis.crypto?.subtle}={}) {
             if(!Array.isArray(data.items))throw Error('Google returned an incomplete event page');
             for(const event of data.items) {
                 if(!event?.id)throw Error('Invalid event without an ID in backup');
-                if(eventIds.has(event.id))throw Error('Duplicate event ID in backup');
+                if(eventIds.has(event.id))throw Error('Invalid duplicate event ID in backup');
                 // Google's events.list(singleEvents=false, showDeleted=false)
                 // still includes cancelled exceptions of recurring meetings.
                 // Preserve these tombstones in the backup so the recurrence is
