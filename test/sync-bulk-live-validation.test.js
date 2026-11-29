@@ -15,7 +15,7 @@ for(const script of required){
 const loadedScripts=[...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(x=>x[1]);
 for(const dependency of required.slice(0,-1))
  assert.ok(loadedScripts.indexOf(dependency)<loadedScripts.indexOf('sync-bulk-live-validation-ui.js'));
-assert.match(html,/<details class="field" id="bulkLiveValidation">/);
+assert.match(html,/<details class="field sync-large-import" id="bulkLiveValidation">/);
 assert.match(html,/bulkLiveReviewButton/);
 assert.match(html,/bulkLiveApprove/);
 assert.match(html,/bulkLiveApplyButton"[^>]*disabled/);
@@ -33,7 +33,7 @@ assert.match(ui,/window\.CalendarBridgeBulkRecovery\.makeRecovery/);
 assert.match(ui,/review\.proposed\.entries\(\)/);
 assert.match(ui,/review\.newCount>200/);
 assert.match(html,/id="bulkLiveProposedList"/);
-assert.match(html,/Import ALL reviewed new appointments/);
+assert.match(html,/Import reviewed appointments/);
 assert.match(ui,/reviewed\.calendarId!==destination\.value\.trim\(\)/);
 assert.match(engine,/await authorizeGroup\(/);
 assert.ok(engine.indexOf('await authorizeGroup(')<engine.indexOf('stager.stage('));
