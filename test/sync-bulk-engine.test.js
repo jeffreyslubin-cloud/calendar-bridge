@@ -63,6 +63,7 @@ function rig(n=170,mode='normal'){
  }};
  const engine=Engine.makeEngine({accountId,calendarId,deviceId,store,
   journal:Journal,reader,stager,committer,writer,subtle:webcrypto.subtle,
+  runExclusive:async fn=>fn(),
   readOutlook:async()=>{outlookScans++;return {complete:true,events:copy(source)};},
   readGoogle:async()=>{googleScans++;return {
     complete:true,calendarId,accessRole:'owner',events:copy([...calendar.values()])};}});
