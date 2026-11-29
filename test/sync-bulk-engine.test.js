@@ -150,7 +150,8 @@ function rig(n=170,mode='normal'){
  {
   const src=fs.readFileSync('sync-bulk-engine.js','utf8');
   assert.doesNotMatch(src,/\bfetch\s*\(|chrome\.|\bsetTimeout\b/);
-  assert.ok(!fs.readFileSync('popup.html','utf8').includes('sync-bulk-engine.js'));
+  assert.match(fs.readFileSync('popup.html','utf8'),/sync-bulk-engine\\.js/);
+  assert.match(fs.readFileSync('popup.html','utf8'),/bulkLiveApprove/);
  }
  console.log('All isolated end-to-end bulk-engine integration tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
