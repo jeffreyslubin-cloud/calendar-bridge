@@ -93,6 +93,17 @@ function makeEngine({accountId,calendarId,deviceId,store,journal,
      maxGroups<1||maxGroups>20||
      !Number.isSafeInteger(groupSize)||groupSize<1||groupSize>10)
      throw Error('Explicit matching bulk review and bounded approval required');
+   if(!Array.isArray(review.proposed)||
+     review.proposed.length!==review.newCount||
+     review.proposed.length>200||
+     new Set(review.proposed.map(e=>e.uid)).size!==review.proposed.length||
+     review.proposed.some(e=>!e.uid||!e.summary||!e.start||!e.end))
+     throw Error('Complete exact-appointment approval list required');
+   const approvedEvents=new Map(review.proposed.map(e=>[e.uid,e]));
+   const matchesApproved=e=>{
+     const a=approvedEvents.get(e.uid);
+     return a&&['summary','start','end'].every(k=>a[k]===e[k]);
+   };
    if(running)throw Error('Bulk import already running');
    running=true;
    let created=0,groups=0;
@@ -110,6 +121,10 @@ function makeEngine({accountId,calendarId,deviceId,store,journal,
        const plan=prepare(events,g,s.history);
        if(!plan.ready)
          return stopped('Bulk plan blocked: '+plan.blockers.join(', '));
+       // A previously reviewed full-list approval can never grow to include
+       // newly discovered or altered appointment identities between groups.
+       if(plan.newEvents.some(e=>!matchesApproved(e)))
+         return stopped('Proposed appointments differ from approved review; re-review required');
        if(!plan.newEvents.length){
          return {state:'complete',created,groups,remaining:0};
        }
