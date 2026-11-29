@@ -7,13 +7,93 @@
 const PREFIX = 'calendar-bridge-snapshot-v1-';
 const BASE = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
-function makeStore(fetchImpl, token, journal, uuid) {
+function makeStore(fetchImpl, token, journal, uuid, options = {}) {
     if (typeof fetchImpl !== 'function' || !token || !journal ||
         typeof uuid !== 'function') throw Error('Missing Drive journal dependencies');
     // Only cache immutable snapshots when Drive supplies a content checksum
     // and modification timestamp. If metadata changes, stop rather than
     // silently trusting stale history.
     const snapshotsCache=new Map();
+    // A compact locally stored checkpoint survives Chrome popup closure.
+    // It is usable ONLY when every previously validated Drive snapshot
+    // remains listed with its exact original immutable MD5 fingerprint.
+    // It is an acceleration cache, never an alternative history source.
+    const checkpointStorage=options.checkpointStorage===undefined?
+        root.chrome?.storage?.local:options.checkpointStorage;
+    function checkpointKey(accountId, calendarId) {
+        return 'calendarBridgeDriveCheckpointV1:'+accountId+':'+calendarId;
+    }
+    function fingerprint(f) {
+        return f?.id && f?.modifiedTime && f?.md5Checksum &&
+            f?.size !== undefined ?
+            [f.modifiedTime,f.md5Checksum,String(f.size)].join(':'):null;
+    }
+    async function loadCheckpoint(key) {
+        if(!checkpointStorage?.get)return null;
+        try {
+            const item=await checkpointStorage.get(key);
+            return item?.[key]||null;
+        } catch { return null; }
+    }
+    async function saveCheckpoint(key, data) {
+        if(!checkpointStorage?.set)return;
+        try { await checkpointStorage.set({[key]:data}); }
+        catch { /* Cache failures cannot affect authoritative history. */ }
+    }
+    function reusableCheckpoint(cp, entries, accountId, calendarId) {
+        if(cp?.version!==1||cp.accountId!==accountId||
+            cp.calendarId!==calendarId||!Array.isArray(cp.files)||
+            !cp.files.length||!cp.headData||
+            cp.files.length>entries.length)return false;
+        const byId=new Map();
+        for(const f of entries) {
+            if(!f.id||byId.has(f.id))return false;
+            byId.set(f.id,f);
+        }
+        const oldIds=new Set();
+        for(const f of cp.files) {
+            if(!f||typeof f.id!=='string'||oldIds.has(f.id)||
+                typeof f.signature!=='string'||!f.signature||
+                !Number.isSafeInteger(f.generation)||f.generation<0||
+                !Number.isFinite(Date.parse(f.createdAt||''))||
+                (f.generation===0?f.previousFileId!==null:
+                    typeof f.previousFileId!=='string'||!f.previousFileId))
+                return false;
+            const live=byId.get(f.id);
+            if(!live||fingerprint(live)!==f.signature)return false;
+            oldIds.add(f.id);
+        }
+        const head=cp.files.find(f=>f.id===cp.headId);
+        if(!head||head.generation!==cp.files.length-1||
+            cp.headData.generation!==head.generation||
+            cp.headData.previousFileId!==head.previousFileId||
+            cp.headData.createdAt!==head.createdAt||
+            cp.headData.history?.accountId!==accountId||
+            cp.headData.history?.calendarId!==calendarId)
+            return false;
+        return true;
+    }
+    function checkpointRows(cp, accountId, calendarId) {
+        const minimal={version:1,accountId,calendarId,entries:{}};
+        return cp.files.map(f=>({fileId:f.id,data:
+            f.id===cp.headId?cp.headData:{
+              journalVersion:1,generation:f.generation,
+              previousFileId:f.previousFileId,createdAt:f.createdAt,
+              history:minimal
+            }}));
+    }
+    function captureCheckpoint(records, entries, resolved, accountId, calendarId) {
+        const meta=new Map(entries.map(f=>[f.id,f]));
+        if(records.some(r=>!fingerprint(meta.get(r.fileId))))return null;
+        return {version:1,accountId,calendarId,
+            files:records.map(r=>({
+                id:r.fileId,signature:fingerprint(meta.get(r.fileId)),
+                generation:r.data.generation,
+                previousFileId:r.data.previousFileId,
+                createdAt:r.data.createdAt
+            })),headId:resolved.head.fileId,
+            headData:resolved.head.data};
+    }
     async function request(url, options = {}) {
         const response = await fetchImpl(url, {
             ...options, cache: 'no-store',
@@ -43,33 +123,42 @@ function makeStore(fetchImpl, token, journal, uuid) {
     async function read(accountId, calendarId) {
         if (!accountId || !calendarId) throw Error('Missing account or calendar identity');
         const entries = await listFiles();
-        // Fetch only immutable snapshots absent from cache, with bounded
-        // concurrency. Sequential GETs made reopened 300+ event journals
-        // unusably slow; metadata fingerprints still detect modifications.
-        const snapshots = new Array(entries.length);
-        let cursor = 0;
-        const count = Math.min(8, entries.length);
-        await Promise.all(Array.from({length:count},async()=>{
-            while(cursor<entries.length) {
-                const i=cursor++,f=entries[i];
+        const key=checkpointKey(accountId,calendarId);
+        const checkpoint=await loadCheckpoint(key);
+        // Missing or altered historic metadata never silently authorizes
+        // another write. Re-read the full chain to check any discrepancy.
+        const usable=reusableCheckpoint(checkpoint,entries,accountId,calendarId);
+        const cachedRows=usable?checkpointRows(checkpoint,accountId,calendarId):[];
+        const oldIds=new Set(cachedRows.map(r=>r.fileId));
+        const fresh=usable?entries.filter(f=>!oldIds.has(f.id)):entries;
+        const newRows=new Array(fresh.length);
+        let cursor=0;
+        await Promise.all(Array.from({length:Math.min(8,fresh.length)},async()=>{
+            while(cursor<fresh.length) {
+                const i=cursor++,f=fresh[i];
                 if(!f.id)throw Error('Invalid snapshot file ID');
-                const signature=f.modifiedTime && f.md5Checksum ?
-                    [f.modifiedTime,f.md5Checksum,String(f.size||'')].join(':'):null;
+                const signature=fingerprint(f);
                 const prior=snapshotsCache.get(f.id);
                 if(prior && signature && prior.signature!==signature)
                     throw Error('Previously saved history snapshot was modified; recovery required');
                 let data;
-                if(prior && signature && prior.signature===signature) {
+                if(prior && signature && prior.signature===signature)
                     data=prior.data;
-                } else {
+                else {
                     data=await (await request(BASE+'/'+encodeURIComponent(f.id)+
                         '?alt=media')).json();
                     if(signature)snapshotsCache.set(f.id,{signature,data});
                 }
-                snapshots[i]={fileId:f.id,data};
+                newRows[i]={fileId:f.id,data};
             }
         }));
-        return journal.resolve(snapshots, accountId, calendarId);
+        const rows=[...cachedRows,...newRows];
+        const resolved=journal.resolve(rows,accountId,calendarId);
+        if(resolved.state==='loaded') {
+            const next=captureCheckpoint(rows,entries,resolved,accountId,calendarId);
+            if(next)await saveCheckpoint(key,next);
+        }
+        return resolved;
     }
     async function append(expectedFileId, history, accountId, calendarId) {
         journal.validHistory(history);
