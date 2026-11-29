@@ -147,6 +147,18 @@
           <button id="syncRoutineReviewButton" type="button" class="google-connect-button">Check ongoing synchronization (no changes)</button>
           <p id="syncRoutineStatus" class="google-connect-status" role="status" aria-live="polite">See newly scheduled Outlook appointments, edits, and manual Google changes without altering either calendar.</p>
         </div>
+        <details class="field" id="syncRoutineAdd">
+          <summary>Sync newly scheduled Outlook appointments — LIVE</summary>
+          <p>Only adds newly discovered appointments. Does not update, delete, or recreate existing Google appointments. A fresh full Google backup is checked automatically before creation.</p>
+          <button id="syncRoutineAddReviewButton" type="button" class="google-connect-button">Review new appointments (no changes)</button>
+          <p id="syncRoutineAddStatus" class="google-connect-status" role="status" aria-live="polite">No new appointments reviewed.</p>
+          <label class="check" for="syncRoutineAddApprove">
+            <input type="checkbox" id="syncRoutineAddApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I approve adding ONLY newly scheduled Outlook appointments to my dedicated Work Schedule calendar, leaving existing appointments unchanged.</span>
+          </label>
+          <button id="syncRoutineAddRunButton" type="button" class="google-connect-button" disabled>Sync new appointments (LIVE)</button>
+        </details>
         <section id="previewResult" class="preview-result" hidden aria-live="polite"></section>
         <div class="field">
             <label for="timezone">Timezone</label>
@@ -263,5 +275,7 @@
     <script src="sync-initial-batch-ui.js"></script>
     <script src="sync-routine-review.js"></script>
     <script src="sync-routine-review-ui.js"></script>
+    <script src="sync-routine-add.js"></script>
+    <script src="sync-routine-add-ui.js"></script>
 </body>
 </html>
