@@ -137,6 +137,7 @@ async function fixture(){
  assert.match(engine,/return await runExclusive\(async\(\)=>/);
  const source=fs.readFileSync('sync-bulk-recovery.js','utf8');
  assert.doesNotMatch(source,/insertOnce|insertGroup|method:\s*['"]POST|method:\s*['"]DELETE|\bfetch\s*\(/);
- assert.doesNotMatch(fs.readFileSync('popup.html','utf8'),/sync-bulk-recovery\.js/);
+ assert.match(fs.readFileSync('popup.html','utf8'),/sync-bulk-recovery\.js/);
+ assert.match(fs.readFileSync('popup.html','utf8'),/bulkRecoveryApprove/);
  console.log('✓ run-wide exclusion, stale approval, manual edits, GET-only recovery and legacy UI isolation passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
