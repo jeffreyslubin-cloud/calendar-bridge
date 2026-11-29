@@ -80,6 +80,8 @@ function rig(n=170,mode='normal'){
   const a=rig(170);
   const review=await a.engine.inspect();
   assert.equal(review.ready,true);assert.equal(review.newCount,170);
+  assert.equal(review.proposed.length,170,'review must list every proposed appointment');
+  assert.equal(new Set(review.proposed.map(e=>e.uid)).size,170);
   const progress=[];
   const result=await a.engine.run({review,approved:true,
    onProgress:p=>progress.push(p)});
