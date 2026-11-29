@@ -133,18 +133,22 @@
           <button id="deviceHandoverTransferButton" type="button" class="google-connect-button" disabled>Transfer verified history ownership (NO Calendar writes)</button>
         </details>
         <details class="field" id="bulkLiveValidation">
-          <summary>Experimental fast bulk import — small LIVE validation</summary>
-          <p>This is a controlled test of the new importer, NOT regular sync. It can create at most THREE currently new Outlook appointments in your selected Google calendar. It cannot update or delete anything. Only use after a fresh read-only review. Keep this popup open throughout the test.</p>
-          <button id="bulkLiveReviewButton" type="button" class="google-connect-button">Review fast-import test (NO changes)</button>
-          <p id="bulkLiveStatus" class="google-connect-status" role="status" aria-live="polite">No fast-import test reviewed. Regular sync above remains unchanged.</p>
-          <progress id="bulkLiveProgress" value="0" max="3" style="width:100%"></progress>
+          <summary>Fast bulk import — reviewed new appointments</summary>
+          <p>Create only new appointments after reviewing the complete proposed list. Imports run in verified groups of up to ten, with a maximum of 200 per approval. Does not update, delete, or recreate mapped appointments. Keep this popup open until completion.</p>
+          <button id="bulkLiveReviewButton" type="button" class="google-connect-button">Review new appointments for bulk import (NO changes)</button>
+          <p id="bulkLiveStatus" class="google-connect-status" role="status" aria-live="polite">No bulk-import review performed. Regular sync above remains unchanged.</p>
+          <progress id="bulkLiveProgress" value="0" max="1" style="width:100%"></progress>
+          <div id="bulkLiveProposedPanel" hidden>
+            <p><strong>Appointments proposed for creation — review every entry:</strong></p>
+            <ol id="bulkLiveProposedList" class="bulk-proposed-list"></ol>
+          </div>
           <label class="check" for="bulkLiveApprove">
             <input type="checkbox" id="bulkLiveApprove">
             <span class="box" aria-hidden="true"></span>
-            <span>I explicitly approve creating up to THREE new appointments listed in the test review on my selected Google calendar. This is a LIVE test.</span>
+            <span>I explicitly approve creating ALL the new appointments in the complete review list above, on the selected Google calendar. This is a LIVE import; existing appointments must remain unchanged.</span>
           </label>
-          <button id="bulkLiveApplyButton" type="button" class="google-connect-button" disabled>Run approved fast-import LIVE test (max 3)</button>
-          <p>Interrupted test? Use GET-only recovery below before any additional import. A missing event stays pending; recovery never retries its creation.</p>
+          <button id="bulkLiveApplyButton" type="button" class="google-connect-button" disabled>Import ALL reviewed new appointments (LIVE)</button>
+          <p>Interrupted import? Use GET-only recovery below before another import. Unresolved events remain pending; recovery never blindly retries creation.</p>
           <button id="bulkRecoveryReviewButton" type="button" class="google-connect-button">Review pending bulk creations (NO changes)</button>
           <p id="bulkRecoveryStatus" class="google-connect-status" role="status" aria-live="polite">No bulk recovery review performed.</p>
           <label class="check" for="bulkRecoveryApprove">
