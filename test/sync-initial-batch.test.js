@@ -26,7 +26,7 @@ function asGoogle(e,id) {
     extendedProperties:{private:{calendarBridge:'v1',calendarBridgeUid:e.uid}}};
 }
 function rig(mode='normal'){
- let serial=2,posts=0;
+ let serial=2,posts=0,reads=0;
  const initial=asGoogle(events[0],'existing-id');
  let google=[initial];
  let history={version:1,accountId:'account',calendarId:'work',
@@ -36,12 +36,14 @@ function rig(mode='normal'){
  let head='head-2';
  let changes=0;
  const store={
-   async read(){return {state:'loaded',head:{fileId:head},history:copy(history)};},
+   async read(){reads++;return {state:'loaded',head:{fileId:head},history:copy(history)};},
    async append(expected,next){
      assert.strictEqual(expected,head);
      history=copy(next);
      head='head-'+(++serial);
-     return {fileId:head};
+     return mode==='verified'?{fileId:head,verifiedState:{
+       state:'loaded',head:{fileId:head},history:copy(history)
+     }}:{fileId:head};
    }
  };
  const saved={calendar:{id:'work',summary:'Work',accessRole:'owner'},events:[]};
@@ -72,7 +74,8 @@ function rig(mode='normal'){
    deviceId:'device-X',planner:Planner,journal:Journal,store,
    backupVerifier,backupTool:{},writeGate:Gate,outlookPreview,
    parseICS:()=>copy(events),captureGoogle,transactionFactory:factory});
- return {batch,saved,get posts(){return posts},get google(){return google},
+ return {batch,saved,get posts(){return posts},get reads(){return reads},
+   get google(){return google},
    get history(){return history},modifyGoogle(fn){google=fn(google)},
    modifyHistory(fn){history=fn(history);head='outside-change'},
    counts:()=>({head,serial})};
@@ -99,6 +102,17 @@ function rig(mode='normal'){
     review:again})).state,'complete');
  assert.strictEqual(h.posts,3);
  console.log('✓ one existing event preserved, 3 new imported including multi-day; no repeat imports');
+ const verified=rig('verified');
+ const verifiedReview=await verified.batch.inspect(verified.saved);
+ const verifiedResult=await verified.batch.run({savedBackup:verified.saved,
+   approved:true,review:verifiedReview,maxCreates:10});
+ assert.strictEqual(verifiedResult.state,'complete');
+ assert.strictEqual(verified.posts,3);
+ assert.strictEqual(h.reads-verified.reads,6,
+   'two redundant post-append reads must be skipped per created event');
+ assert.deepStrictEqual(verified.history,h.history);
+ console.log('✓ verified Drive receipt saves two redundant history reads per import');
+
  const partial=rig();
  const first=await partial.batch.inspect(partial.saved);
  const limit=await partial.batch.run({savedBackup:partial.saved,approved:true,
