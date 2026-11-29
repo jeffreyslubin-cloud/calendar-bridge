@@ -150,6 +150,75 @@ function rig(n=170,mode='normal'){
   assert.equal(a.posts,0);assert.equal(a.appends,0);
  }
  {
+  const a=rig(4),review=await a.engine.inspect();
+  assert.equal(review.proposed.length,4);
+  await assert.rejects(a.engine.run({review:{...review,proposed:review.proposed.slice(0,3)},
+    approved:true}),/Complete exact-appointment approval list/);
+  await assert.rejects(a.engine.run({review:{...review,
+    proposed:review.proposed.map((e,i)=>i===0?{...e,uid:'unknown'}:e)},
+    approved:true}),/Proposed appointments differ/);
+  assert.equal(a.posts,0);assert.equal(a.appends,0);
+  console.log('✓ missing or substituted proposal list cannot authorize writes');
+ }
+ {
+  const a=rig(3),review=await a.engine.inspect();
+  a.mutateGoogle(map=>map.set('manual-note',{
+    id:'manual-note',summary:'Original',location:'',
+    start:{dateTime:'2027-03-02T12:00:00.000Z'},
+    end:{dateTime:'2027-03-02T13:00:00.000Z'}}));
+  // Existing ID is unchanged, only the title differs after review.
+  a.mutateGoogle(map=>map.set('manual-note',{...map.get('manual-note'),
+    summary:'Manually changed'}));
+  await assert.rejects(a.engine.run({review,approved:true}),/changed since review/);
+  assert.equal(a.posts,0);
+ }
+ {
+  const a=rig(4),review=await a.engine.inspect();
+  // The owner manually changes an existing event without changing its ID.
+  a.mutateGoogle(map=>map.set('existing',{
+    id:'existing',summary:'Initial',location:'',
+    start:{dateTime:'2027-02-20T12:00:00Z'},end:{dateTime:'2027-02-20T13:00:00Z'}
+  }));
+  const fresh=await a.engine.inspect();
+  a.mutateGoogle(map=>map.get('existing').summary='Manual correction');
+  await assert.rejects(a.engine.run({review:fresh,approved:true}),/changed since review/);
+  assert.equal(a.posts,0);assert.equal(a.appends,0);
+  console.log('✓ Google manual edit invalidates a stale review even when event IDs match');
+ }
+ {
+  const a=rig(3);
+  const mapped=a.source[0],excluded=a.source[1];
+  const mappedId=await Safety.eventId(accountId,calendarId,mapped.uid,webcrypto.subtle);
+  a.mutateHistory(h=>{
+    h.entries[mapped.uid]={state:'active',googleId:mappedId,
+      lastSynced:{summary:mapped.summary,location:mapped.location,
+        start:mapped.start,end:mapped.end}};
+    h.entries[excluded.uid]={state:'excluded',googleId:'old-deleted-google-id'};
+    return h;
+  });
+  // Existing history entries are outside available Google scan; neither is new.
+  const review=await a.engine.inspect();
+  assert.equal(review.newCount,1);
+  assert.equal(review.proposed[0].uid,a.source[2].uid);
+  const result=await a.engine.run({review,approved:true});
+  assert.equal(result.state,'complete');assert.equal(result.created,1);
+  assert.equal(a.posts,1);
+  assert.equal(a.history.entries[mapped.uid].state,'active');
+  assert.equal(a.history.entries[excluded.uid].state,'excluded');
+  console.log('✓ missing mapped and explicitly excluded events never get recreated');
+ }
+ {
+  const a=rig(5,'partial'),review=await a.engine.inspect();
+  const result=await a.engine.run({review,approved:true});
+  assert.equal(result.state,'halted');
+  assert.equal(a.history.entries['shift-1'].state,'pending');
+  const rerun=await a.engine.inspect();
+  assert.equal(rerun.ready,false);
+  await assert.rejects(a.engine.run({review:rerun,approved:true}),/approval/);
+  assert.equal(a.groupPosts,1);
+  console.log('✓ unknown partial batch cannot be automatically retried');
+ }
+ {
   const src=fs.readFileSync('sync-bulk-engine.js','utf8');
   assert.doesNotMatch(src,/\bfetch\s*\(|chrome\.|\bsetTimeout\b/);
   assert.match(fs.readFileSync('popup.html','utf8'),/sync-bulk-engine\.js/);
