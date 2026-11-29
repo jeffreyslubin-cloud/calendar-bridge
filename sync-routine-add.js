@@ -4,6 +4,8 @@
 // initial empty-calendar backup) authorizes creation after a read-only review.
 (function(root){
 'use strict';
+const eventView=typeof module!=='undefined'&&module.exports?
+ require('./sync-google-event-view.js'):root.CalendarBridgeGoogleEventView;
 const shape=typeof module!=='undefined'&&module.exports?
  require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
 function makeAdd({accountId,calendarId,deviceId,outlookPreview,parseICS,
@@ -43,9 +45,10 @@ function makeAdd({accountId,calendarId,deviceId,outlookPreview,parseICS,
       g.backup.checksum?.value!==g.sha256)
       throw Error('Google calendar full snapshot invalid');
    await backupTool.verify(g.backup);
-   if(g.backup.events.some(e=>e.recurrence||e.recurringEventId))
-      throw Error('Recurring destination requires review');
-   return g;
+   eventView.noActiveRecurrences(g.backup.events);
+   const active=eventView.active(g.backup.events);
+   return {...g,eventCount:active.length,
+      backup:{...g.backup,events:active}};
  }
  async function history(){
    const s=await store.read(accountId,calendarId);
