@@ -109,7 +109,7 @@ previewButton.addEventListener('click',async()=>{
     try{
         const calendarId=idInput.value.trim();
         if(!calendarId||calendarId==='primary')
-          throw Error('Choose the dedicated Work Schedule calendar, not primary');
+          throw Error('Use the full Google Calendar ID; for primary, click Use my primary Google Calendar');
         const t=await token(),acct=await accountId(t);
         const parts=dependencies(t,acct,calendarId);
         const b=await selectedBackup();
