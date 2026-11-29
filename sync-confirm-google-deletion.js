@@ -68,20 +68,32 @@ function makeExcluder({accountId,calendarId,deviceId,store,journal,planner,
      if(matching.length!==1)
        throw Error('Google event no longer eligible for exclusion');
      const id=review.selected.id;
+     // Google can retain a deleted event as a readable tombstone with
+     // status=cancelled (HTTP 200), even when the default list omits it.
+     // Require two consistent direct GET outcomes and confirmed calendar access.
+     const deletionEvidence=response=>{
+       if(response?.state==='not-found-unconfirmed'&&
+          [404,410].includes(response.status))return 'missing';
+       if(response?.state==='found'&&response.event?.id===id&&
+          response.event.status==='cancelled')return 'cancelled';
+       return null;
+     };
      const first=await getById(id);
-     if(!['not-found-unconfirmed'].includes(first?.state)||
-        ![404,410].includes(first.status))
-       throw Error('Google deletion not verified by first GET');
+     const firstKind=deletionEvidence(first);
+     if(!firstKind)
+       throw Error('Google deletion not verified by first GET ('+
+         (first?.state||'unknown')+
+         (first?.event?.status?'/'+first.event.status:'')+')');
      // Independent second Google event GET and fresh calendar access probe.
      const second=await getById(id);
      const accessible=await captureGoogle(calendarId);
-     if(second?.state!=='not-found-unconfirmed'||
-        ![404,410].includes(second.status)||
+     if(deletionEvidence(second)!==firstKind||
         accessible?.calendar?.id!==calendarId||
         !['owner','writer'].includes(accessible.calendar.accessRole))
        throw Error('Google deletion not verified by repeated GET');
      const updated=planner.confirmDeletion(s.history,review.selected.uid,id,{
        firstStatus:first.status,secondStatus:second.status,
+       eventStatus:firstKind==='cancelled'?'cancelled':undefined,
        calendarAccessible:true});
      const saved=await store.append(s.head.fileId,updated,accountId,calendarId);
      s=await load();
