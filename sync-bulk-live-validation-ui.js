@@ -6,6 +6,7 @@ const get=id=>document.getElementById(id);
 const destination=get('googleCalendarId'),reviewButton=get('bulkLiveReviewButton');
 const applyButton=get('bulkLiveApplyButton'),approve=get('bulkLiveApprove');
 const status=get('bulkLiveStatus'),progress=get('bulkLiveProgress');
+const approvalRow=approve.closest('label');
 const recoveryReviewButton=get('bulkRecoveryReviewButton');
 const recoveryApplyButton=get('bulkRecoveryApplyButton');
 const recoveryApprove=get('bulkRecoveryApprove');
@@ -14,6 +15,8 @@ if(!destination||!reviewButton||!applyButton||!approve||!status||!progress)retur
 let reviewed=null,recoveryReviewed=null,busy=false;
 function invalidate(){
  reviewed=null;approve.checked=false;applyButton.disabled=true;
+ if(approvalRow)approvalRow.hidden=true;
+ applyButton.hidden=true;progress.hidden=true;
  const proposed=get('bulkLiveProposedPanel');
  if(proposed)proposed.hidden=true;
  recoveryReviewed=null;
@@ -193,6 +196,8 @@ reviewButton.addEventListener('click',async()=>{
      'Existing appointments, manual edits and deletions will be unchanged. '+
      profiler.format();
    applyButton.disabled=false;
+   if(approvalRow)approvalRow.hidden=false;
+   applyButton.hidden=false;progress.hidden=false;
  }catch(e){
    status.textContent='Review stopped: '+(e?.message||String(e))+
      '. No appointments changed.';
@@ -204,7 +209,8 @@ applyButton.addEventListener('click',async()=>{
    status.textContent='Review the complete appointment list and approve the import first.';
    return;
  }
- const review=reviewed;invalidate();progress.max=review.newCount;busy=true;
+ const review=reviewed;invalidate();progress.max=review.newCount;
+ progress.hidden=false;busy=true;
  reviewButton.disabled=true;applyButton.disabled=true;
  let confirmed=0;
  status.textContent='Bulk import running: '+review.newCount+' approved new appointments. Keep popup open…';
