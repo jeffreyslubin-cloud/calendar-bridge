@@ -38,7 +38,7 @@ jobs:
             count=$((count+1))
           done
           if [ "$count" -eq 0 ]; then echo "No tests found"; exit 1; fi
-          for js in sync-live-one-ui.js sync-live-one-guard.js sync-event-shape.js sync-create-safety.js sync-create-intent.js sync-create-recovery.js sync-transaction-sandbox.js sync-insert-isolated.js sync-initial-batch.js sync-initial-batch-ui.js; do
+          for js in sync-live-one-ui.js sync-live-one-guard.js sync-event-shape.js sync-create-safety.js sync-create-intent.js sync-create-recovery.js sync-transaction-sandbox.js sync-insert-isolated.js sync-initial-batch.js sync-initial-batch-ui.js drive-journal.js history-journal.js sync-planner.js sync-routine-review.js sync-routine-review-ui.js sync-routine-add.js sync-routine-add-ui.js sync-update-intent.js sync-patch-isolated.js sync-update-transaction.js sync-routine-update.js sync-routine-update-ui.js sync-confirm-google-deletion.js sync-confirm-google-deletion-ui.js sync-routine-sync.js sync-routine-sync-ui.js; do
             node --check "$js" || failed=$((failed+1))
           done
           if [ "$failed" -ne 0 ]; then echo "$failed tests failed"; exit 1; fi
