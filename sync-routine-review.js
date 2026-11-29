@@ -4,6 +4,8 @@
 // absence and explicit Google event deletion are different things.
 (function(root){
 'use strict';
+const eventView=typeof module!=='undefined'&&module.exports?
+  require('./sync-google-event-view.js'):root.CalendarBridgeGoogleEventView;
 const shape=typeof module!=='undefined'&&module.exports?
   require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
 function makeReview({outlookPreview,parseICS,captureGoogle,store,journal,
@@ -32,8 +34,10 @@ function makeReview({outlookPreview,parseICS,captureGoogle,store,journal,
        !Array.isArray(google.backup?.events)||
        google.backup.events.length!==google.eventCount)
        throw Error('Incomplete or wrong Google destination scan');
-    if(google.backup.events.some(e=>e.recurrence||e.recurringEventId))
-       throw Error('Recurring Google destination requires separate review');
+    eventView.noActiveRecurrences(google.backup.events);
+    const current=eventView.active(google.backup.events);
+    const activeGoogle={...google,eventCount:current.length,
+      backup:{...google.backup,events:current}};
     const state=await store.read(accountId,calendarId);
     if(state?.state!=='loaded'||!state.head?.fileId||!state.history)
        throw Error('Initialized history is missing');
@@ -43,7 +47,7 @@ function makeReview({outlookPreview,parseICS,captureGoogle,store,journal,
        state.history.calendarId!==calendarId||
        state.history.writerDeviceId!==deviceId)
        throw Error('Wrong history account, calendar, or browser installation');
-    const plan=planner.plan(outlook,google.backup.events,state.history,{
+    const plan=planner.plan(outlook,activeGoogle.backup.events,state.history,{
        calendarId,completeOutlook:true,completeGoogle:true
     });
     const historyOnly=Object.keys(state.history.entries).filter(uid=>!seen.has(uid));
@@ -53,10 +57,10 @@ function makeReview({outlookPreview,parseICS,captureGoogle,store,journal,
       e.state==='pending'||e.state==='update-pending');
     const accounted=new Set([...active,...excluded,...pending]
       .filter(e=>e.googleId).map(e=>e.googleId));
-    const unmapped=google.backup.events.filter(e=>!accounted.has(e.id));
+    const unmapped=activeGoogle.backup.events.filter(e=>!accounted.has(e.id));
     return {mode:'read-only',writesEnabled:false,
       calendarName:google.calendar.summary,
-      scannedOutlook:outlook.length,scannedGoogle:google.eventCount,
+      scannedOutlook:outlook.length,scannedGoogle:activeGoogle.eventCount,
       totalHistory:Object.keys(state.history.entries).length,
       historyOnly:historyOnly.length,unmappedGoogle:unmapped.length,
       active:active.length,excluded:excluded.length,pending:pending.length,
