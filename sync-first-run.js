@@ -3,6 +3,8 @@
 // Never clears an existing calendar or reconstructs historical deletions.
 (function(root){
 'use strict';
+const eventView=typeof module!=='undefined'&&module.exports?
+  require('./sync-google-event-view.js'):root.CalendarBridgeGoogleEventView;
 function makeInitializer({store,journal,backupTool,backupVerifier,accountId,calendarId,deviceId}) {
     if(!store||!journal||!backupTool||!backupVerifier||!accountId||
         !calendarId||calendarId==='primary'||!deviceId)throw Error('Invalid initial migration destination');
@@ -12,9 +14,9 @@ function makeInitializer({store,journal,backupTool,backupVerifier,accountId,cale
             !Array.isArray(liveEvents))throw Error('First migration needs explicit calendar approval and live scan');
         // All events must be absent from the target. Otherwise adoption and
         // deletion history must be handled separately, not guessed.
-        if(liveEvents.length!==0)throw Error('Target calendar is not empty; do not initialize');
+        if(eventView.active(liveEvents).length!==0)throw Error('Target calendar is not empty; do not initialize');
         const verified=await backupVerifier.verifySelection(backup,calendarId,backupTool);
-        if(verified.eventCount!==0)throw Error('Backup shows existing events; do not initialize');
+        if(verified.activeEventCount!==0)throw Error('Backup shows existing events; do not initialize');
         if(verified.calendarName!==liveCalendar.summary||
             backup.calendar.accessRole!==liveCalendar.accessRole)
             throw Error('Calendar details changed since backup');
