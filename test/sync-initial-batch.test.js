@@ -96,6 +96,7 @@ function rig(mode='normal'){
  assert.strictEqual(progress.length,3);
  assert.strictEqual(h.history.entries.already.googleId,'existing-id');
  assert.strictEqual(h.history.entries.day.lastSynced.end,'2026-12-10');
+ const firstRunReads=h.reads;
  const again=await h.batch.inspect(h.saved);
  assert.strictEqual(again.remaining,0);
  assert.strictEqual((await h.batch.run({savedBackup:h.saved,approved:true,
