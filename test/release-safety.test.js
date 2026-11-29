@@ -61,6 +61,16 @@ assert(!loadedScripts.includes('sync-import-driver-sandbox.js'));
 assert(!loadedScripts.includes('sync-import-runner-sandbox.js'));
 assert(loadedScripts.includes('sync-initial-batch.js'));
 assert(loadedScripts.includes('sync-initial-batch-ui.js'));
+assert(loadedScripts.includes('sync-routine-review.js'));
+assert(loadedScripts.includes('sync-routine-review-ui.js'));
+assert(html.includes('Check ongoing synchronization (no changes)'));
+const routineUi=read('sync-routine-review-ui.js');
+assert(!routineUi.includes('insertOnce'));
+assert(!/method:'(?:POST|PATCH|DELETE)'/.test(routineUi));
+const routineCore=read('sync-routine-review.js');
+assert(routineCore.includes("mode:'read-only'"));
+assert(!/\.append\(|\.insertOnce\(/.test(routineCore));
+
 assert(html.includes('Import remaining appointments (LIVE)'));
 assert(html.includes('<input type="checkbox" id="syncBatchApprove">'));
 const batchUI=read('sync-initial-batch-ui.js');
