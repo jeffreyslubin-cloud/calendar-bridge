@@ -13,6 +13,8 @@ const planner=typeof module!=='undefined'&&module.exports?
  require('./sync-planner.js'):root.CalendarBridgeSync;
 const recovery=typeof module!=='undefined'&&module.exports?
  require('./sync-create-recovery.js'):root.CalendarBridgeCreateRecovery;
+const reads=typeof module!=='undefined'&&module.exports?
+ require('./sync-bulk-read-pool.js'):root.CalendarBridgeBulkReadPool;
 function sourceKey(events){
  if(!Array.isArray(events))throw Error('Outlook scan missing');
  return JSON.stringify(events.map(e=>[e.uid,e.summary,e.location||'',e.start,e.end])
@@ -141,11 +143,9 @@ function makeEngine({accountId,calendarId,deviceId,store,journal,
        // GET-before-POST prevents known collisions. Unknown outcomes stop,
        // leaving all staged intents for future read-only reconciliation.
        try{
-         for(const p of pending){
-           const check=await reader.getById(p.googleId);
-           if(check?.state!=='not-found-unconfirmed')
-             return stopped('Event ID exists or pre-write GET uncertain; recovery required');
-         }
+         const checks=await reads.map(pending,p=>reader.getById(p.googleId));
+         if(checks.some(c=>c?.state!=='not-found-unconfirmed'))
+           return stopped('Event ID exists or pre-write GET uncertain; recovery required');
        }catch(e){
          return stopped('Pre-write Google check failed: '+(e.message||e));
        }
@@ -159,18 +159,17 @@ function makeEngine({accountId,calendarId,deviceId,store,journal,
        // Even successful POST responses are NOT proof of creation.
        // Independently GET all IDs, including failed/unknown subrequests:
        // a failed response does not prove the server did not write.
-       const confirmed=[];
-       let unresolved=0;
-       for(const p of pending){
+       const confirmations=await reads.map(pending,async p=>{
          try{
            const read=await reader.getById(p.googleId);
-           if(read?.state!=='found'){unresolved++;continue;}
+           if(read?.state!=='found')return false;
            const source=selected.find(e=>e.uid===p.uid);
            const checked=recovery.inspectRecoveredEvent(p.googleId,source,read.event);
-           if(checked.state==='safe-to-record-existing')confirmed.push(p.uid);
-           else unresolved++;
-         }catch{unresolved++;}
-       }
+           return checked.state==='safe-to-record-existing';
+         }catch{return false;}
+       });
+       const confirmed=pending.filter((p,i)=>confirmations[i]).map(p=>p.uid);
+       const unresolved=pending.length-confirmed.length;
        // Commit only the independently verified subset; unresolved entries
        // stay pending. Any uncertain batch halts after this reconciliation.
        if(confirmed.length){
