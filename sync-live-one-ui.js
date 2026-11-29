@@ -69,7 +69,7 @@ previewButton.addEventListener('click',async()=>{
     previewStatus.textContent='Reading appointment and calendar details…';
     try{
         const id=idInput.value.trim();
-        if(!id||id==='primary')throw Error('Choose the dedicated work calendar, not primary');
+        if(!id||id==='primary')throw Error('Choose the full destination calendar ID using the primary calendar button');
         const token=await googleToken();
         const accountId=await getAccountId(token);
         const response=await outlookPreview();
@@ -86,7 +86,8 @@ previewButton.addEventListener('click',async()=>{
            state.history?.writerDeviceId!==deviceId||
            state.history?.accountId!==accountId||
            state.history?.calendarId!==id||
-           live.eventCount!==0||!['owner','writer'].includes(live.calendar.accessRole))
+           window.CalendarBridgeGoogleEventView.active(live.backup.events).length!==0||
+           !['owner','writer'].includes(live.calendar.accessRole))
             throw Error('This test requires untouched first-run history and an empty work calendar');
         const chosen=events[0];
         if(!chosen)throw Error('No Outlook appointment available');
