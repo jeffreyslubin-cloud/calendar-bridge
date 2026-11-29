@@ -9,7 +9,7 @@ const backupVerifier={verifySelection:async(backup,id,tool)=>{
     assert.strictEqual(backup,sample);
     assert.strictEqual(id,'work');
     assert.strictEqual(tool,backupTool);
-    return {calendarId:'work',calendarName:'Work Schedule',eventCount:backup.events.length};
+    return {calendarId:'work',calendarName:'Work Schedule',eventCount:backup.events.length,activeEventCount:backup.events.length};
 }};
 const calendar={id:'work',summary:'Work Schedule',accessRole:'owner'};
 let head=null,history=null,writes=0;
@@ -43,7 +43,7 @@ const initial=First.makeInitializer({store,journal:Journal,backupTool,
     const alternative=First.makeInitializer({store:{...store,read:async()=>({
         state:'uninitialized',head:null})},journal:Journal,
         backupTool,backupVerifier:{verifySelection:async()=>({
-            calendarName:'Work Schedule',eventCount:1})},
+            calendarName:'Work Schedule',eventCount:1,activeEventCount:1})},
         accountId:'acct',calendarId:'work',deviceId:'device-A'});
     await assert.rejects(alternative.initialize({backup:backupWithEvents,
         approved:true,liveCalendar:calendar,liveEvents:[]}),/Backup shows existing/);

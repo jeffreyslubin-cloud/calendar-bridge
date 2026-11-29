@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature-google-preview-sync
+      - feature-primary-calendar-sync
   pull_request:
 
 permissions:

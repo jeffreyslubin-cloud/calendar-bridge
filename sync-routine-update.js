@@ -3,6 +3,8 @@
 // The full destination is re-backed-up at decision time; no automatic updates.
 (function(root){
 'use strict';
+const eventView=typeof module!=='undefined'&&module.exports?
+ require('./sync-google-event-view.js'):root.CalendarBridgeGoogleEventView;
 const shape=typeof module!=='undefined'&&module.exports?
  require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
 function makeUpdate({accountId,calendarId,deviceId,planner,journal,store,
@@ -36,9 +38,10 @@ function makeUpdate({accountId,calendarId,deviceId,planner,journal,store,
       g.backup.checksum?.value!==g.sha256)
       throw Error('Incomplete Google destination backup');
    await backupTool.verify(g.backup);
-   if(g.backup.events.some(e=>e.recurrence||e.recurringEventId))
-      throw Error('Recurring Google events require separate review');
-   return g;
+   eventView.noActiveRecurrences(g.backup.events);
+   const active=eventView.active(g.backup.events);
+   return {...g,eventCount:active.length,
+     backup:{...g.backup,events:active}};
  }
  async function history(){
    const state=await store.read(accountId,calendarId);

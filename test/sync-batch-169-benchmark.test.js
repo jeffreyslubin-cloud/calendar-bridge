@@ -44,7 +44,7 @@ const saved={calendar:{id:'bench-work',summary:'Work',accessRole:'owner'},events
 const backupVerifier={
   async verifySelection(b){
     counts.backupVerifications++;
-    return {eventCount:b.events.length,calendarName:b.calendar.summary,
+    return {eventCount:b.events.length,activeEventCount:b.events.length,calendarName:b.calendar.summary,
       checksum:'a'.repeat(64)};
   }
 };

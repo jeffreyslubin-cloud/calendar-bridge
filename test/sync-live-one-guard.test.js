@@ -19,6 +19,7 @@ function rig(overrides={}){
  const parts={
    planner:Planner,journal:Journal,
    backupVerifier:{verifySelection:async(b,c)=>({eventCount:b.events.length,
+     activeEventCount:b.events.length,
      calendarName:b.calendar.summary,checksum})},
    backupTool:{},
    store:{read:async()=>({state:'loaded',head:{fileId:'root',data:{generation:0}},

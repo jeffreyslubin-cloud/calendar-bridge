@@ -5,6 +5,8 @@
 // durable transaction; pending/ambiguous outcomes stop the entire run.
 (function(root){
 'use strict';
+const eventView=typeof module!=='undefined'&&module.exports?
+  require('./sync-google-event-view.js'):root.CalendarBridgeGoogleEventView;
 const shape=typeof module!=='undefined'&&module.exports?
   require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
 const fields=['summary','location','start','end'];
@@ -60,9 +62,14 @@ function makeBatch({accountId,calendarId,deviceId,planner,journal,
     if(g?.calendar?.id!==calendarId||
        !['owner','writer'].includes(g.calendar.accessRole)||
        !Array.isArray(g.backup?.events)||g.backup.events.length!==g.eventCount||
-       g.backup.events.some(e=>e.status==='cancelled'||e.recurrence||e.recurringEventId))
+       g.backup.calendar?.id && g.backup.calendar.id!==calendarId)
        throw Error('Incomplete Google scan or unsupported recurring destination');
-    return g;
+    const current=eventView.active(g.backup.events);
+    eventView.noActiveRecurrences(g.backup.events);
+    // Do not modify the integrity-checked downloadable JSON backup.
+    // Transactions and their authorization see only live appointments.
+    return {...g,eventCount:current.length,
+       backup:{...g.backup,events:current}};
   }
   async function check(events,g,s) {
     const p=planner.plan(events,g.backup.events,s.history,{
@@ -86,7 +93,7 @@ function makeBatch({accountId,calendarId,deviceId,planner,journal,
   }
   async function verifyBackup(saved,g) {
     const b=await backupVerifier.verifySelection(saved,calendarId,backupTool);
-    if(b.eventCount!==0||!b.checksum)
+    if(b.activeEventCount!==0||!b.checksum)
        throw Error('Original empty-calendar backup required');
     if(g.calendar.summary!==b.calendarName||
        g.calendar.accessRole!==saved.calendar.accessRole)

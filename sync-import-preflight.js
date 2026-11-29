@@ -3,6 +3,8 @@
 // A successful preflight is NOT a permit to execute any write.
 (function(root){
 'use strict';
+const eventView=typeof module!=='undefined'&&module.exports?
+  require('./sync-google-event-view.js'):root.CalendarBridgeGoogleEventView;
 const shape=typeof module!=='undefined'&&module.exports?require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
 function makePreflight({outlookPreview,googleBackup,readHistory,
     getAccountId,parseICS,planner,journal,deviceIdentity}) {
@@ -39,8 +41,8 @@ function makePreflight({outlookPreview,googleBackup,readHistory,
            !Array.isArray(google.backup.events)||
            google.eventCount!==google.backup.events.length)
             throw Error('Google calendar metadata or complete scan invalid');
-        if(google.backup.events.some(e=>e.recurrence||e.recurringEventId))
-            throw Error('Recurring Google events need separate review');
+        eventView.noActiveRecurrences(google.backup.events);
+        const active=eventView.active(google.backup.events);
         const historyState=await readHistory(accountId,id);
         if(historyState?.state!=='loaded'||!historyState.head?.fileId||
            !historyState.history)
@@ -52,7 +54,7 @@ function makePreflight({outlookPreview,googleBackup,readHistory,
         const deviceId=await deviceIdentity.getOrCreate();
         if(historyState.history.writerDeviceId!==deviceId)
             throw Error('History belongs to a different browser installation');
-        const plan=planner.plan(outlookEvents,google.backup.events,
+        const plan=planner.plan(outlookEvents,active,
            historyState.history,{calendarId:id,
                completeOutlook:true,completeGoogle:true});
         const blockers=['ambiguous','conflict','verifyMissing','adopt',
@@ -62,7 +64,7 @@ function makePreflight({outlookPreview,googleBackup,readHistory,
         // receipts or a write-capable action handle from this function.
         return {mode:'read-only',writesEnabled:false,calendarId:id,
             calendarName:google.calendar.summary,
-            outlookCount:outlookEvents.length,googleCount:google.eventCount,
+            outlookCount:outlookEvents.length,googleCount:active.length,
             historyHeadId:historyState.head.fileId,
             candidates:plan.counts.add,excluded:plan.counts.excluded,
             unchanged:plan.counts.unchanged,

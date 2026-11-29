@@ -5,6 +5,12 @@
 (function(root) {
 'use strict';
 const PREFIX = 'calendar-bridge-snapshot-v1-';
+// Separate primary-calendar history from the existing Work Schedule history.
+const PRIMARY_PREFIX = 'calendar-bridge-primary-snapshot-v1-';
+function prefixFor(accountId, calendarId) {
+    return calendarId === 'primary' || (accountId && calendarId === accountId)
+        ? PRIMARY_PREFIX : PREFIX;
+}
 const BASE = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 function makeStore(fetchImpl, token, journal, uuid, options = {}) {
@@ -102,19 +108,20 @@ function makeStore(fetchImpl, token, journal, uuid, options = {}) {
         if (!response?.ok) throw Error('Drive journal request failed: HTTP ' + (response?.status || 'unknown'));
         return response;
     }
-    async function listFiles() {
+    async function listFiles(accountId, calendarId) {
+        const selectedPrefix = prefixFor(accountId, calendarId);
         const list = [];
         let next = '';
         do {
             const url = new URL(BASE);
             url.searchParams.set('spaces', 'appDataFolder');
-            url.searchParams.set('q', "name contains '" + PREFIX + "' and trashed = false");
+            url.searchParams.set('q', "name contains '" + selectedPrefix + "' and trashed = false");
             url.searchParams.set('fields', 'nextPageToken,files(id,name,mimeType,modifiedTime,md5Checksum,size)');
             url.searchParams.set('pageSize', '1000');
             if (next) url.searchParams.set('pageToken', next);
             const page = await (await request(url.toString())).json();
             if (!Array.isArray(page.files)) throw Error('Invalid Drive journal listing');
-            list.push(...page.files.filter(f => f.name?.startsWith(PREFIX)));
+            list.push(...page.files.filter(f => f.name?.startsWith(selectedPrefix)));
             next = page.nextPageToken || '';
         } while (next);
         if (list.length > 2000) throw Error('Excessive history snapshots; maintenance needed');
@@ -122,7 +129,7 @@ function makeStore(fetchImpl, token, journal, uuid, options = {}) {
     }
     async function read(accountId, calendarId) {
         if (!accountId || !calendarId) throw Error('Missing account or calendar identity');
-        const entries = await listFiles();
+        const entries = await listFiles(accountId, calendarId);
         const key=checkpointKey(accountId,calendarId);
         const checkpoint=await loadCheckpoint(key);
         // A fingerprint change to a previously verified immutable snapshot
@@ -184,7 +191,7 @@ function makeStore(fetchImpl, token, journal, uuid, options = {}) {
         const generation = prior.state === 'uninitialized' ? 0 : prior.head.data.generation + 1;
         const data = journal.snapshot(generation, headId, history, new Date().toISOString());
         // Each generation is an immutable file. A future read will detect forks.
-        const name = PREFIX + String(generation).padStart(7, '0') + '-' + uuid() + '.json';
+        const name = prefixFor(accountId, calendarId) + String(generation).padStart(7, '0') + '-' + uuid() + '.json';
         const boundary = 'cb_' + uuid().replace(/[^a-zA-Z0-9]/g, '');
         const meta = JSON.stringify({name, parents:['appDataFolder'], mimeType:'application/json'});
         const body = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
@@ -206,7 +213,7 @@ function makeStore(fetchImpl, token, journal, uuid, options = {}) {
     }
     return {listFiles, read, append};
 }
-const api = {PREFIX, makeStore};
+const api = {PREFIX, PRIMARY_PREFIX, prefixFor, makeStore};
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.CalendarBridgeDriveJournal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

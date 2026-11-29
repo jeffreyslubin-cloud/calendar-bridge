@@ -5,6 +5,8 @@
 // approval from a reviewed UI, NOT an automatic rollout.
 (function(root){
 'use strict';
+const eventView=typeof module!=='undefined'&&module.exports?
+    require('./sync-google-event-view.js'):root.CalendarBridgeGoogleEventView;
 const shape=typeof module!=='undefined'&&module.exports?
     require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
 function makeOne({planner,journal,backupVerifier,backupTool,store,
@@ -20,14 +22,14 @@ function makeOne({planner,journal,backupVerifier,backupTool,store,
             throw Error('One-event import needs explicit appointment approval');
         const verified=await backupVerifier.verifySelection(
             savedBackup,calendarId,backupTool);
-        if(verified.eventCount!==0)
+        if(verified.activeEventCount!==0)
             throw Error('First-import backup must show an empty destination');
         if(!liveBackup||liveBackup.calendar?.id!==calendarId||
            liveBackup.calendar?.summary!==verified.calendarName||
            liveBackup.calendar?.accessRole!==savedBackup.calendar.accessRole||
-           liveBackup.eventCount!==0||
            !Array.isArray(liveBackup.backup?.events)||
-           liveBackup.backup.events.length!==0)
+           liveBackup.eventCount!==liveBackup.backup.events.length||
+           eventView.active(liveBackup.backup.events).length!==0)
             throw Error('Destination is no longer the verified empty calendar');
         if(sourceResponse?.success!==true||sourceResponse.delivery!=='preview'||
            sourceResponse.skippedCount!==0||

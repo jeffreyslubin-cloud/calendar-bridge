@@ -43,6 +43,32 @@ const fetchMock=async(url,options)=>{
     assert.match(result.sha256,/^[a-f0-9]{64}$/);
     console.log('✓ all pages and recurring master retained; SHA-256 verified');
 
+    // Google legitimately returns cancelled instances of recurring series
+    // with singleEvents=false even when showDeleted=false.
+    const cancelledException={id:'cancelled-week',status:'cancelled',
+        recurringEventId:'recurring-master',
+        originalStartTime:{dateTime:'2026-12-08T12:00:00-05:00'}};
+    const recurrenceFetch=async(url)=>{
+        if(!url.includes('/events'))return respond(metadata);
+        return respond({items:[recurring,cancelledException,event]});
+    };
+    const recurrenceStore=Backup.makeBackup(recurrenceFetch,'mocked-token',
+        {subtle:webcrypto.subtle});
+    const recurrenceBackup=await recurrenceStore.capture('work-123');
+    assert.strictEqual(recurrenceBackup.eventCount,3);
+    assert.deepStrictEqual(recurrenceBackup.backup.events[1],cancelledException);
+    assert.strictEqual(await recurrenceStore.verify(recurrenceBackup.backup),true);
+    console.log('✓ cancelled recurring exception is preserved in integrity-checked backup');
+    const unexpectedCancelledFetch=async(url)=>{
+        if(!url.includes('/events'))return respond(metadata);
+        return respond({items:[{id:'deleted-standalone',status:'cancelled'}]});
+    };
+    const unexpectedCancelledStore=Backup.makeBackup(unexpectedCancelledFetch,
+        'mocked-token',{subtle:webcrypto.subtle});
+    await assert.rejects(unexpectedCancelledStore.capture('work-123'),
+        /Unexpected cancelled non-recurring/);
+    console.log('✓ unexpected cancelled standalone event remains blocked');
+
     const modified=JSON.parse(JSON.stringify(result.backup));
     modified.events[0].summary='tampered';
     await assert.rejects(store.verify(modified),/checksum mismatch/);
