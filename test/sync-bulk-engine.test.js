@@ -210,6 +210,33 @@ function rig(n=170,mode='normal'){
   console.log('✓ missing mapped and explicitly excluded events never get recreated');
  }
  {
+  const a=rig(3);
+  const mapped=a.source[0],excluded=a.source[1];
+  const mappedId=await Safety.eventId(accountId,calendarId,mapped.uid,webcrypto.subtle);
+  a.mutateHistory(h=>{
+    h.entries[mapped.uid]={state:'active',googleId:mappedId,
+      lastSynced:{summary:mapped.summary,location:mapped.location,
+        start:mapped.start,end:mapped.end}};
+    h.entries[excluded.uid]={state:'excluded',googleId:'intentionally-deleted'};
+    return h;
+  });
+  a.mutateGoogle(map=>map.set(mappedId,{
+    ...google(mapped,mappedId),summary:'MANUALLY CORRECTED IN GOOGLE'
+  }));
+  const review=await a.engine.inspect();
+  assert.equal(review.newCount,1);
+  assert.equal(review.counts.conflict,1);
+  assert.equal(review.counts.excluded,1);
+  const result=await a.engine.run({review,approved:true});
+  assert.equal(result.state,'complete');
+  assert.equal(result.created,1);
+  assert.equal(a.calendar.get(mappedId).summary,'MANUALLY CORRECTED IN GOOGLE');
+  assert.equal(a.history.entries[mapped.uid].lastSynced.summary,mapped.summary);
+  assert.equal(a.history.entries[excluded.uid].state,'excluded');
+  assert.equal(a.posts,1);
+  console.log('✓ manual Google edits and excluded deletions preserved during bulk writes');
+ }
+ {
   const a=rig(5,'partial'),review=await a.engine.inspect();
   const result=await a.engine.run({review,approved:true});
   assert.equal(result.state,'halted');
