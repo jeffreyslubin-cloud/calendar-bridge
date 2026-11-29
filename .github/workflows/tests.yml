@@ -1,0 +1,44 @@
+name: Calendar Bridge tests
+
+on:
+  push:
+    branches:
+      - feature-google-preview-sync
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run all dependency-free Node tests
+        shell: bash
+        run: |
+          set -uo pipefail
+          count=0
+          failed=0
+          for test in test/*.test.js; do
+            echo "::group::$test"
+            if node "$test" > /tmp/calendar-bridge-test.log 2>&1; then
+              cat /tmp/calendar-bridge-test.log
+            else
+              cat /tmp/calendar-bridge-test.log
+              details=$(tail -n 8 /tmp/calendar-bridge-test.log | tr '\n' ' ' | cut -c 1-1200)
+              echo "::error file=$test,title=Node test failed::$details"
+              failed=$((failed+1))
+            fi
+            echo "::endgroup::"
+            count=$((count+1))
+          done
+          if [ "$count" -eq 0 ]; then echo "No tests found"; exit 1; fi
+          for js in sync-live-one-ui.js sync-live-one-guard.js sync-event-shape.js sync-create-safety.js sync-create-intent.js sync-create-recovery.js sync-transaction-sandbox.js sync-insert-isolated.js sync-initial-batch.js sync-initial-batch-ui.js drive-journal.js history-journal.js sync-planner.js sync-routine-review.js sync-routine-review-ui.js sync-routine-add.js sync-routine-add-ui.js sync-update-intent.js sync-patch-isolated.js sync-update-transaction.js sync-routine-update.js sync-routine-update-ui.js sync-confirm-google-deletion.js sync-confirm-google-deletion-ui.js sync-routine-sync.js sync-routine-sync-ui.js sync-profiler.js sync-calendar-preference-ui.js sync-pending-recovery.js sync-pending-recovery-ui.js; do
+            node --check "$js" || failed=$((failed+1))
+          done
+          if [ "$failed" -ne 0 ]; then echo "$failed tests failed"; exit 1; fi

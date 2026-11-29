@@ -18,6 +18,13 @@
         <div class="field-label">Google Calendar connection</div>
         <button id="googleConnectButton" type="button" class="google-connect-button">Connect Google Calendar</button>
         <p id="googleConnectStatus" class="google-connect-status" role="status" aria-live="polite">Not connected. Connection test only; no events will be changed.</p>
+        <details class="advanced-diagnostics">
+          <summary>Advanced storage diagnostics</summary>
+          <button id="driveCheckButton" type="button" class="google-connect-button">Check Drive storage (read only)</button>
+          <p id="driveCheckStatus" class="google-connect-status" role="status" aria-live="polite">Storage not checked.</p>
+          <button id="driveDiagnosticButton" type="button" class="google-connect-button">Test Drive save and read</button>
+          <p id="driveDiagnosticStatus" class="google-connect-status" role="status" aria-live="polite">Creates one test-only hidden file; never edits calendars or sync history.</p>
+        </details>
       </section>
       <div class="form-scroll">
         <div class="field">
@@ -73,6 +80,139 @@
             <small>Includes the previous 7 days as well. Larger exports may take longer.</small>
         </div>
 
+        <div class="field">
+            <label for="googleCalendarId">Google work calendar</label>
+            <input type="text" id="googleCalendarId" value="primary" placeholder="primary or calendar ID" spellcheck="false">
+            <small>Select the dedicated Work Schedule calendar ID, never primary. This selection is remembered in this browser.</small>
+        </div>
+        <div class="field" id="syncNow">
+          <div class="field-label"><strong>Ongoing Outlook → Google synchronization</strong></div>
+          <p>Find new and rescheduled Outlook appointments. Protect Google-side corrections and deletions. Nothing changes until you approve.</p>
+          <button id="syncNowReviewButton" type="button" class="google-connect-button">Review sync now (no changes)</button>
+          <p id="syncNowStatus" class="google-connect-status" role="status" aria-live="polite">No sync review performed yet.</p>
+          <progress id="syncNowProgress" value="0" max="25" style="width:100%"></progress>
+          <label class="check" for="syncNowApprove">
+            <input type="checkbox" id="syncNowApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I approve ONLY the safe new and Outlook-changed appointments identified above. Preserve Google-side edits and deletions; never delete Google events.</span>
+          </label>
+          <button id="syncNowApplyButton" type="button" class="google-connect-button" disabled>Sync reviewed safe changes (LIVE)</button>
+        </div>
+
+        <details class="field" id="syncAdvancedTools">
+          <summary>Advanced setup, migration and recovery tools</summary>
+        <div class="field">
+            <button id="googleBackupButton" type="button" class="google-connect-button">Download Google calendar backup</button>
+            <p id="googleBackupStatus" class="google-connect-status" role="status" aria-live="polite">Back up the selected Google calendar before any future synchronization. Read-only.</p>
+            <label for="googleBackupFile">Verify downloaded backup for selected calendar</label>
+            <input id="googleBackupFile" type="file" accept=".json,application/json">
+            <p id="googleBackupVerifyStatus" class="google-connect-status" role="status" aria-live="polite">File check is local-only; it cannot authorize syncing.</p>
+        </div>
+        <div class="field">
+            <button id="syncReadinessButton" type="button" class="google-connect-button">Check sync readiness (no changes)</button>
+            <p id="syncReadinessStatus" class="google-connect-status" role="status" aria-live="polite">Checks Outlook, Google calendar and sync history. Writes remain disabled.</p>
+        </div>
+        <details class="field" id="syncHistorySetup">
+          <summary>First-time sync setup (history only)</summary>
+          <p>Use only for a new empty work calendar. This saves a hidden history record in Google Drive; it does not import appointments.</p>
+          <label for="syncInitializeBackupFile">Select the verified empty-calendar backup JSON</label>
+          <input type="file" id="syncInitializeBackupFile" accept=".json,application/json">
+          <label class="check" for="syncInitializeApproval">
+            <input type="checkbox" id="syncInitializeApproval">
+            <span class="box" aria-hidden="true"></span>
+            <span>I approve initializing sync history for the selected, empty work calendar. No appointments will be imported.</span>
+          </label>
+          <button type="button" id="syncInitializeHistoryButton" class="google-connect-button">Initialize history only</button>
+          <p id="syncInitializeStatus" class="google-connect-status" role="status" aria-live="polite">No history has been initialized by this control.</p>
+        </details>
+        <div class="field">
+          <button id="syncImportPreflightButton" type="button" class="google-connect-button">Review first import (no changes)</button>
+          <p id="syncImportPreflightStatus" class="google-connect-status" role="status" aria-live="polite">Read-only check of candidate additions, existing mappings, and history ownership. Import remains disabled.</p>
+        </div>
+        <details class="field" id="syncOneLiveTest">
+          <summary>Controlled LIVE test — ONE appointment</summary>
+          <p>This creates exactly one Outlook appointment in your selected Google calendar. It cannot import the rest. Use only with your saved empty-calendar backup.</p>
+          <button id="syncOnePreviewButton" type="button" class="google-connect-button">Preview exactly one appointment (no changes)</button>
+          <p id="syncOnePreviewStatus" class="google-connect-status" role="status" aria-live="polite">No appointment selected.</p>
+          <label for="syncOneBackupFile">Select the verified empty-calendar backup JSON</label>
+          <input id="syncOneBackupFile" type="file" accept=".json,application/json">
+          <label class="check" for="syncOneApprove">
+            <input type="checkbox" id="syncOneApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I explicitly authorize importing exactly ONE appointment into my selected work calendar.</span>
+          </label>
+          <button id="syncOneWriteButton" type="button" class="google-connect-button" disabled>Import exactly ONE appointment (LIVE)</button>
+          <p id="syncOneWriteStatus" class="google-connect-status" role="status" aria-live="polite">No Calendar appointment has been imported by this control.</p>
+        </details>
+        <details class="field" id="syncBatchImport">
+          <summary>Import remaining appointments — LIVE</summary>
+          <p>Imports only appointments not already mapped in the selected Work Schedule calendar. Requires your original saved empty-calendar backup, a fresh review, and explicit approval. Keep this popup open during import; interrupted runs can be reviewed and resumed.</p>
+          <label for="syncBatchBackupFile">Original verified empty-calendar backup JSON</label>
+          <input id="syncBatchBackupFile" type="file" accept=".json,application/json">
+          <button type="button" class="google-connect-button" id="syncBatchPreviewButton">Review remaining import (no changes)</button>
+          <p id="syncBatchStatus" class="google-connect-status" role="status" aria-live="polite">No batch import started.</p>
+          <progress id="syncBatchProgress" value="0" max="170" style="width:100%"></progress>
+          <label class="check" for="syncBatchApprove">
+            <input type="checkbox" id="syncBatchApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I approve importing ONLY the remaining unmapped Outlook appointments into Work Schedule – Calendar Bridge. Existing events must remain unchanged.</span>
+          </label>
+          <button id="syncBatchStartButton" type="button" class="google-connect-button" disabled>Import remaining appointments (LIVE)</button>
+        </details>
+        <div class="field">
+          <button id="syncRoutineReviewButton" type="button" class="google-connect-button">Check ongoing synchronization (no changes)</button>
+          <p id="syncRoutineStatus" class="google-connect-status" role="status" aria-live="polite">See newly scheduled Outlook appointments, edits, and manual Google changes without altering either calendar.</p>
+        </div>
+        <details class="field" id="syncRoutineAdd">
+          <summary>Sync newly scheduled Outlook appointments — LIVE</summary>
+          <p>Only adds newly discovered appointments. Does not update, delete, or recreate existing Google appointments. A fresh full Google backup is checked automatically before creation.</p>
+          <button id="syncRoutineAddReviewButton" type="button" class="google-connect-button">Review new appointments (no changes)</button>
+          <p id="syncRoutineAddStatus" class="google-connect-status" role="status" aria-live="polite">No new appointments reviewed.</p>
+          <label class="check" for="syncRoutineAddApprove">
+            <input type="checkbox" id="syncRoutineAddApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I approve adding ONLY newly scheduled Outlook appointments to my dedicated Work Schedule calendar, leaving existing appointments unchanged.</span>
+          </label>
+          <button id="syncRoutineAddRunButton" type="button" class="google-connect-button" disabled>Sync new appointments (LIVE)</button>
+        </details>
+        <details class="field" id="syncUpdateSingle">
+          <summary>Review changed Outlook appointments — LIVE update</summary>
+          <p>Updates exactly ONE Outlook-changed appointment at a time, only if the existing Google appointment still matches its last-synchronized values. No automatic overwriting of Google edits. Does not delete any event.</p>
+          <button id="syncUpdatePreviewButton" type="button" class="google-connect-button">Review one Outlook change (no changes)</button>
+          <p id="syncUpdateStatus" class="google-connect-status" role="status" aria-live="polite">No update reviewed.</p>
+          <label class="check" for="syncUpdateApprove">
+            <input type="checkbox" id="syncUpdateApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I approve applying ONLY the exact single Outlook schedule change shown above to my dedicated Work Schedule calendar.</span>
+          </label>
+          <button id="syncUpdateRunButton" type="button" class="google-connect-button" disabled>Apply ONE reviewed Outlook change (LIVE)</button>
+        </details>
+        <details class="field" id="syncDeletionExclude">
+          <summary>Preserve a Google-deleted appointment</summary>
+          <p>If you manually deleted an imported Google appointment, confirm its permanent exclusion so Calendar Bridge will never recreate it. This saves history only and never deletes Google events.</p>
+          <button id="syncDeletionPreviewButton" type="button" class="google-connect-button">Review missing imported events (no changes)</button>
+          <p id="syncDeletionStatus" class="google-connect-status" role="status" aria-live="polite">No manual deletions reviewed.</p>
+          <label class="check" for="syncDeletionApprove">
+            <input type="checkbox" id="syncDeletionApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I intentionally deleted the specific Google event shown above. Record it as permanently excluded from future imports.</span>
+          </label>
+          <button id="syncDeletionRecordButton" type="button" class="google-connect-button" disabled>Record ONE verified Google deletion</button>
+        </details>
+          <details class="field" id="syncPendingRecovery">
+            <summary>Recover interrupted sync (GET-only)</summary>
+            <p>For a previous interrupted create or update: verify the existing Google event and finalize its history. Never creates, changes, or deletes an event.</p>
+            <button id="syncRecoveryPreviewButton" type="button" class="google-connect-button">Review pending operation</button>
+            <p id="syncRecoveryStatus" class="google-connect-status" role="status" aria-live="polite">No pending operation reviewed.</p>
+            <label class="check" for="syncRecoveryApprove">
+              <input type="checkbox" id="syncRecoveryApprove">
+              <span class="box" aria-hidden="true"></span>
+              <span>I approve verifying the pending Google event by ID and recording its existing state in history. No new event writes.</span>
+            </label>
+            <button id="syncRecoveryRunButton" type="button" class="google-connect-button" disabled>Reconcile ONE pending event (GET-only)</button>
+          </details>
+        </details>
+        <section id="previewResult" class="preview-result" hidden aria-live="polite"></section>
         <div class="field">
             <label for="timezone">Timezone</label>
             <!-- Values are real IANA zones: a bare "UTC+1" is ambiguous with
@@ -130,6 +270,7 @@
           <p id="errorText" class="error" hidden></p>
           <button id="downloadDiagnostics" type="button" hidden>Download omitted-event diagnostics (local JSON)</button>
           <button id="runButton" class="primary">Export calendar</button>
+          <button id="googlePreviewButton" type="button" class="google-connect-button">Preview Google sync (no changes)</button>
       </div>
     </main>
 
@@ -150,6 +291,57 @@
 
     <script src="host-check.js"></script>
     <script src="popup.js"></script>
+    <script src="sync-calendar-preference-ui.js"></script>
     <script src="google-connection.js"></script>
+    <script src="preview-compare.js"></script>
+    <script src="google-preview.js"></script>
+    <script src="drive-history.js"></script>
+    <script src="drive-check.js"></script>
+    <script src="storage-diagnostic.js"></script>
+    <script src="storage-diagnostic-ui.js"></script>
+    <script src="google-backup.js"></script>
+    <script src="google-backup-ui.js"></script>
+    <script src="sync-backup-verify.js"></script>
+    <script src="sync-backup-verify-ui.js"></script>
+    <script src="history-journal.js"></script>
+    <script src="drive-journal.js"></script>
+    <script src="sync-planner.js"></script>
+    <script src="sync-readiness.js"></script>
+    <script src="sync-readiness-ui.js"></script>
+    <script src="sync-browser-lock.js"></script>
+    <script src="sync-device-id.js"></script>
+    <script src="sync-first-run.js"></script>
+    <script src="sync-first-run-controller.js"></script>
+    <script src="sync-first-run-ui.js"></script>
+    <script src="sync-event-shape.js"></script>
+    <script src="sync-import-preflight.js"></script>
+    <script src="sync-import-preflight-ui.js"></script>
+    <script src="sync-create-intent.js"></script>
+    <script src="sync-create-safety.js"></script>
+    <script src="sync-create-recovery.js"></script>
+    <script src="sync-write-gate.js"></script>
+    <script src="sync-google-read-adapter.js"></script>
+    <script src="sync-insert-isolated.js"></script>
+    <script src="sync-transaction-sandbox.js"></script>
+    <script src="sync-live-one-guard.js"></script>
+    <script src="sync-live-one-ui.js"></script>
+    <script src="sync-initial-batch.js"></script>
+    <script src="sync-initial-batch-ui.js"></script>
+    <script src="sync-routine-review.js"></script>
+    <script src="sync-routine-review-ui.js"></script>
+    <script src="sync-routine-add.js"></script>
+    <script src="sync-routine-add-ui.js"></script>
+    <script src="sync-update-intent.js"></script>
+    <script src="sync-patch-isolated.js"></script>
+    <script src="sync-update-transaction.js"></script>
+    <script src="sync-routine-update.js"></script>
+    <script src="sync-routine-update-ui.js"></script>
+    <script src="sync-confirm-google-deletion.js"></script>
+    <script src="sync-confirm-google-deletion-ui.js"></script>
+    <script src="sync-profiler.js"></script>
+    <script src="sync-routine-sync.js"></script>
+    <script src="sync-routine-sync-ui.js"></script>
+    <script src="sync-pending-recovery.js"></script>
+    <script src="sync-pending-recovery-ui.js"></script>
 </body>
 </html>

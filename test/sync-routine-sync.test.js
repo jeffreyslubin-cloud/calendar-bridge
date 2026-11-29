@@ -1,0 +1,113 @@
+const assert=require('assert');
+const Sync=require('../sync-routine-sync.js');
+const Planner=require('../sync-planner.js');
+const Journal=require('../history-journal.js');
+const Gate=require('../sync-write-gate.js');
+const base=[
+ {uid:'same',summary:'Shift',location:'',start:'2026-12-01T12:00:00.000Z',
+   end:'2026-12-01T20:00:00.000Z'},
+ {uid:'update',summary:'Shift',location:'ER',
+   start:'2026-12-02T12:00:00.000Z',end:'2026-12-02T20:00:00.000Z'},
+ {uid:'manual',summary:'Teaching',location:'',
+   start:'2026-12-03T12:00:00.000Z',end:'2026-12-03T20:00:00.000Z'},
+ {uid:'deleted',summary:'Call',location:'',
+   start:'2026-12-04T12:00:00.000Z',end:'2026-12-04T20:00:00.000Z'},
+ {uid:'new',summary:'New conference',location:'',
+   start:'2026-12-05',end:'2026-12-07'}
+];
+let source=base.map(e=>({...e}));
+source[1]={...source[1],summary:'Shift revised',
+ start:'2026-12-02T13:00:00.000Z',end:'2026-12-02T21:00:00.000Z'};
+const baseline=e=>({summary:e.summary,location:e.location||'',
+ start:e.start,end:e.end});
+const googleEvent=(e,id)=>({id,summary:e.summary,location:e.location||'',
+ start:e.start.includes('T')?{dateTime:e.start}:{date:e.start},
+ end:e.end.includes('T')?{dateTime:e.end}:{date:e.end}});
+const copy=x=>JSON.parse(JSON.stringify(x));
+function rig(){
+ let version=1,adds=0,updates=0,history={
+  version:1,accountId:'acct',calendarId:'work',writerDeviceId:'device-X',
+  entries:Object.fromEntries(base.slice(0,4).map(e=>[e.uid,{
+    state:'active',googleId:'id-'+e.uid,lastSynced:baseline(e)}]))
+ };
+ let google=[googleEvent(base[0],'id-same'),
+   googleEvent(base[1],'id-update'),
+   {...googleEvent(base[2],'id-manual'),summary:'Google corrected title'}];
+ const store={read:async()=>({state:'loaded',head:{fileId:'h-'+version},
+    history:copy(history)})};
+ const factory=auth=>({async create(e){
+   Gate.assertAuthorized(auth,'acct','work');
+   adds++;
+   google.push(googleEvent(e,'id-'+e.uid));
+   history.entries[e.uid]={state:'active',googleId:'id-'+e.uid,
+     lastSynced:baseline(e)};version++;
+   return {state:'created-and-mapped',headId:'h-'+version};
+ }});
+ const updateFactory=auth=>({async update(e){
+   Gate.assertAuthorized(auth,'acct','work');
+   updates++;
+   google=google.map(g=>g.id==='id-'+e.uid?
+      googleEvent(e,g.id):g);
+   history.entries[e.uid]={state:'active',googleId:'id-'+e.uid,
+     lastSynced:baseline(e)};version++;
+   return {state:'updated-and-mapped',headId:'h-'+version};
+ }});
+ const make=extra=>Sync.makeSync({
+   accountId:'acct',calendarId:'work',deviceId:'device-X',
+   outlookPreview:async()=>({success:true,delivery:'preview',
+     skippedCount:0,eventCount:source.length,ics:'fixture'}),
+   parseICS:()=>copy(source),
+   captureGoogle:async()=>({calendar:{id:'work',summary:'Work',
+      accessRole:'owner'},eventCount:google.length,sha256:'f'.repeat(64),
+      backup:{calendar:{id:'work'},events:copy(google),
+        checksum:{value:'f'.repeat(64)}}}),
+   store,journal:Journal,planner:Planner,backupTool:{verify:async()=>true},
+   writeGate:Gate,createTransaction:factory,updateTransaction:updateFactory,
+   ...extra
+ });
+ return {make,get adds(){return adds},get updates(){return updates},
+   get history(){return history},get google(){return google},
+   changeHistory(){version++;},markPending(){
+      history.entries.deleted.state='pending';
+      history.entries.deleted.requested=baseline(base[3]);
+   }};
+}
+(async()=>{
+ const h=rig(),sync=h.make(),review=await sync.inspect();
+ assert.strictEqual(review.newCount,1);
+ assert.strictEqual(review.updateCount,1);
+ assert.strictEqual(review.googleEditsPreserved,1);
+ assert.strictEqual(review.deletedInGooglePreserved,1);
+ const progress=[];
+ const done=await sync.run({review,approved:true,onProgress:p=>progress.push(p)});
+ assert.strictEqual(done.state,'complete');
+ assert.strictEqual(done.added,1);
+ assert.strictEqual(done.updated,1);
+ assert.strictEqual(done.skippedGoogleEdits,1);
+ assert.strictEqual(done.preservedGoogleDeletions,1);
+ assert.strictEqual(h.adds,1);
+ assert.strictEqual(h.updates,1);
+ assert.strictEqual(h.history.entries.manual.lastSynced.summary,'Teaching');
+ assert.strictEqual(h.history.entries.deleted.state,'active');
+ assert.strictEqual(h.google.find(g=>g.id==='id-manual').summary,
+    'Google corrected title');
+ assert.strictEqual(progress.length,2);
+ const re=await sync.inspect();
+ assert.strictEqual(re.newCount,0);
+ assert.strictEqual(re.updateCount,0);
+ const redo=await sync.run({review:re,approved:true});
+ assert.strictEqual(redo.state,'complete');
+ assert.strictEqual(redo.added,0);
+ assert.strictEqual(redo.updated,0);
+ console.log('✓ single run adds and updates while preserving Google edits and missing events');
+ console.log('✓ repeat review and sync never recreate or rewrite unchanged entries');
+ const stale=rig(),sr=await stale.make().inspect();
+ stale.changeHistory();
+ await assert.rejects(stale.make().run({review:sr,approved:true}),/History changed/);
+ const pending=rig();pending.markPending();
+ await assert.rejects(pending.make().inspect(),/Pending/);
+ const unauth=rig(),ur=await unauth.make().inspect();
+ await assert.rejects(unauth.make().run({review:ur,approved:false}),/approval/);
+ console.log('✓ stale history, unfinished operations, and missing approval stop');
+ console.log('All unified routine sync tests passed.');
+})().catch(e=>{console.error(e);process.exitCode=1});

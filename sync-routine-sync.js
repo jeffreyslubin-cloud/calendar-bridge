@@ -1,0 +1,189 @@
+// One reviewed synchronization workflow: add new Outlook events, conditionally
+// update unedited Google mappings, leave manual Google edits/deletions intact.
+// No Google DELETE operation exists. Source-window absence is NOT deletion.
+// User must approve every run; maximum 25 writes per approval.
+(function(root){
+'use strict';
+const shape=typeof module!=='undefined'&&module.exports?
+ require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
+function canonical(events){
+ if(!Array.isArray(events)||!events.length)
+   throw Error('Empty Outlook source scan');
+ const seen=new Set();
+ const rows=events.map(e=>{
+   shape.kind(e);
+   if(seen.has(e.uid))throw Error('Duplicate Outlook event UID');
+   seen.add(e.uid);
+   return [e.uid,e.summary,e.location||'',e.start,e.end];
+ });
+ return JSON.stringify(rows.sort((a,b)=>a[0].localeCompare(b[0])));
+}
+function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
+ captureGoogle,store,journal,planner,backupTool,writeGate,
+ createTransaction,updateTransaction}){
+ if(!accountId||!calendarId||calendarId==='primary'||!deviceId||
+    !outlookPreview||!parseICS||!captureGoogle||!store||!journal||
+    !planner||!backupTool||!writeGate||!createTransaction||!updateTransaction)
+    throw Error('Missing routine synchronization dependencies');
+ let running=false;
+ async function source(){
+   const r=await outlookPreview();
+   if(r?.success!==true||r.delivery!=='preview'||r.skippedCount!==0||
+      !Number.isSafeInteger(r.eventCount)||r.eventCount<1||
+      typeof r.ics!=='string')
+      throw Error('Incomplete Outlook export');
+   const e=parseICS(r.ics);
+   if(!Array.isArray(e)||e.length!==r.eventCount)
+      throw Error('Outlook count mismatch');
+   canonical(e);
+   return e;
+ }
+ async function destination(){
+   const g=await captureGoogle(calendarId);
+   if(g?.calendar?.id!==calendarId||
+      !['owner','writer'].includes(g.calendar.accessRole)||
+      g.backup?.calendar?.id!==calendarId||
+      !Array.isArray(g.backup.events)||
+      g.eventCount!==g.backup.events.length||
+      !/^[a-f0-9]{64}$/.test(g.sha256||'')||
+      g.backup.checksum?.value!==g.sha256)
+      throw Error('Incomplete Google calendar backup');
+   await backupTool.verify(g.backup);
+   if(g.backup.events.some(e=>e.recurrence||e.recurringEventId))
+      throw Error('Recurring Google destination requires separate review');
+   return g;
+ }
+ async function history(){
+   const s=await store.read(accountId,calendarId);
+   if(s?.state!=='loaded'||!s.head?.fileId||!s.history)
+      throw Error('Initialized history unavailable');
+   journal.validHistory(s.history);
+   planner.validateHistory(s.history,calendarId);
+   if(s.history.accountId!==accountId||
+      s.history.calendarId!==calendarId||
+      s.history.writerDeviceId!==deviceId)
+      throw Error('History account or device mismatch');
+   return s;
+ }
+ function classify(events,g,s){
+   const plan=planner.plan(events,g.backup.events,s.history,{
+      calendarId,completeOutlook:true,completeGoogle:true});
+   if(plan.counts.ambiguous||plan.counts.adopt)
+      throw Error('Ambiguous identity or unapproved Google adoption');
+   // An unfinished write has to be reconciled before issuing ANY new write.
+   if(Object.values(s.history.entries).some(e=>
+      e.state==='pending'||e.state==='update-pending'))
+      throw Error('Pending creation/update requires GET-only recovery');
+   // Prevent event ID collision with a calendar item that has bridge markers
+   // but no mapping. Regular manually added events can remain untouched.
+   const mapped=new Set(Object.values(s.history.entries)
+      .map(e=>e.googleId).filter(Boolean));
+   const unknownBridge=g.backup.events.filter(e=>!mapped.has(e.id)&&
+      (e.extendedProperties?.private?.calendarBridge==='v1'));
+   if(unknownBridge.length)
+      throw Error('Unmapped Calendar Bridge event detected');
+   return plan;
+ }
+ function auth(events,g){
+   const permit={
+     schema:1,userApproved:true,accountId,calendarId,
+     calendarName:g.calendar.summary,
+     destination:{id:calendarId,summary:g.calendar.summary,
+       accessRole:g.calendar.accessRole},
+     backup:{verified:true,accountId,calendarId,
+       backupId:'sync-sha256:'+g.sha256,checksum:g.sha256,
+       eventCount:g.eventCount},
+     scan:{completeOutlook:true,completeGoogle:true,
+       outlookCount:events.length,googleCount:g.eventCount}
+   };
+   writeGate.assertAuthorized(permit,accountId,calendarId);
+   return permit;
+ }
+ async function inspect(){
+   const events=await source(),g=await destination(),s=await history();
+   const plan=classify(events,g,s);
+   const current=new Set(events.map(e=>e.uid));
+   return {calendarName:g.calendar.summary,
+     headId:s.head.fileId,sourceDigest:canonical(events),
+     scannedOutlook:events.length,scannedGoogle:g.eventCount,
+     newCount:plan.counts.add,updateCount:plan.counts.updateCandidate,
+     unchanged:plan.counts.unchanged,
+     googleEditsPreserved:plan.counts.conflict,
+     deletedInGooglePreserved:plan.actions.verifyMissing
+       .filter(x=>s.history.entries[x.uid]?.state==='active').length,
+     alreadyExcluded:plan.counts.excluded,
+     historyOutsideWindow:Object.keys(s.history.entries)
+       .filter(uid=>!current.has(uid)).length};
+ }
+ async function run({review,approved,maxWrites=25,onProgress}){
+   if(approved!==true||!review?.headId||!review?.sourceDigest||
+      !Number.isSafeInteger(maxWrites)||maxWrites<1||maxWrites>25)
+      throw Error('Explicit reviewed sync approval required');
+   if(running)throw Error('Synchronization already running');
+   running=true;
+   let added=0,updated=0;
+   try{
+     const events=await source();
+     if(canonical(events)!==review.sourceDigest)
+       throw Error('Outlook changed since review');
+     const initial=await history();
+     if(initial.head.fileId!==review.headId)
+       throw Error('History changed since review');
+     for(let i=0;i<maxWrites;i++){
+       let g,s,plan;
+       try{
+         g=await destination();s=await history();
+         plan=classify(events,g,s);
+       }catch(e){
+         return {state:'halted',added,updated,reason:e.message||String(e)};
+       }
+       const action=plan.actions.add.length?
+         {kind:'add',uid:plan.actions.add[0].uid}:
+         plan.actions.updateCandidate.length?
+         {kind:'update',uid:plan.actions.updateCandidate[0].uid}:null;
+       if(!action)
+         return {state:'complete',added,updated,
+           skippedGoogleEdits:plan.counts.conflict,
+           preservedGoogleDeletions:plan.counts.verifyMissing};
+       const event=events.find(e=>e.uid===action.uid);
+       if(!event)return {state:'halted',added,updated,reason:'Source UID missing'};
+       let result;
+       try{
+         const permit=auth(events,g);
+         result=action.kind==='add'?
+           await createTransaction(permit).create(event,events,g.backup.events,
+             {completeOutlook:true,completeGoogle:true}):
+           await updateTransaction(permit).update(event,events,g.backup.events,
+             {completeOutlook:true,completeGoogle:true});
+       }catch(e){
+         return {state:'halted',added,updated,
+           reason:'Transaction stopped: '+(e.message||String(e))};
+       }
+       const success=action.kind==='add'?'created-and-mapped':'updated-and-mapped';
+       if(result?.state!==success||!result.headId)
+         return {state:'halted',added,updated,
+           reason:result?.reason||result?.state||'Unconfirmed write'};
+       if(action.kind==='add')added++;else updated++;
+       if(onProgress)onProgress({added,updated,last:event.summary,
+         kind:action.kind});
+     }
+     try{
+       const g=await destination(),s=await history();
+       const p=classify(events,g,s);
+       const remaining=p.actions.add.length+p.actions.updateCandidate.length;
+       return remaining?{state:'limit-reached',added,updated,remaining}:
+         {state:'complete',added,updated,
+          skippedGoogleEdits:p.counts.conflict,
+          preservedGoogleDeletions:p.counts.verifyMissing};
+     }catch(e){
+       return {state:'halted',added,updated,
+         reason:'Final reconciliation: '+(e.message||String(e))};
+     }
+   }finally{running=false;}
+ }
+ return {inspect,run};
+}
+const api={makeSync,canonical};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+root.CalendarBridgeRoutineSync=api;
+})(typeof window!=='undefined'?window:globalThis);

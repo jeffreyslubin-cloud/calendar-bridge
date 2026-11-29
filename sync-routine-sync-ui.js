@@ -1,0 +1,188 @@
+// Primary routine sync UI: one review, one explicit approval.
+// Source-origin changes may be inserted/conditionally updated; Google
+// manual corrections/deletions remain untouched. Never deletes Google events.
+document.addEventListener('DOMContentLoaded',()=>{
+'use strict';
+const idInput=document.getElementById('googleCalendarId');
+const reviewButton=document.getElementById('syncNowReviewButton');
+const applyButton=document.getElementById('syncNowApplyButton');
+const consent=document.getElementById('syncNowApprove');
+const status=document.getElementById('syncNowStatus');
+const progress=document.getElementById('syncNowProgress');
+if(!idInput||!reviewButton||!applyButton||!consent||!status||!progress)return;
+let review=null,busy=false;
+function invalidate(){
+  review=null;consent.checked=false;applyButton.disabled=true;
+  progress.value=0;
+}
+idInput.addEventListener('input',invalidate);
+for(const key of ['timezone','exportDays','calendarName',
+  'includeDeclined','includeOOO']){
+  const field=document.getElementById(key);
+  if(field)field.addEventListener('change',invalidate);
+}
+async function token(){
+  const a=await chrome.identity.getAuthToken({interactive:true});
+  const t=typeof a==='string'?a:a?.token;
+  if(!t)throw Error('Google authentication failed');
+  return t;
+}
+async function account(t){
+  const r=await fetch(
+    'https://www.googleapis.com/calendar/v3/users/me/calendarList/primary?fields=id',
+    {method:'GET',cache:'no-store',headers:{Authorization:'Bearer '+t}});
+  if(!r.ok)throw Error('Google account HTTP '+r.status);
+  const id=(await r.json()).id;
+  if(!id)throw Error('Google account ID missing');
+  return id;
+}
+async function outlookPreview(){
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+  if(!tab?.id)throw Error('Open Outlook Calendar first');
+  return new Promise((resolve,reject)=>{
+    chrome.tabs.sendMessage(tab.id,{
+      action:'exportCalendar',destination:'preview',
+      timezone:document.getElementById('timezone').value,
+      exportDays:Number(document.getElementById('exportDays').value),
+      calendarName:document.getElementById('calendarName').value.trim()||null,
+      includeDeclined:document.getElementById('includeDeclined').checked,
+      includeOOO:document.getElementById('includeOOO').checked
+    },r=>{
+      if(chrome.runtime.lastError||!r?.success||r.delivery!=='preview'||!r.ics)
+        reject(Error(r?.error||'Outlook scan failed'));
+      else resolve(r);
+    });
+  });
+}
+async function makeService(t,acct,calendarId){
+  const profiler=window.CalendarBridgeSyncProfiler.makeProfiler();
+  const timed=(name,run)=>profiler.measure(name,run);
+  const journal=window.CalendarBridgeHistoryJournal;
+  const rawStore=window.CalendarBridgeDriveJournal.makeStore(
+    fetch,t,journal,()=>crypto.randomUUID());
+  const store=profiler.wrap(
+    profiler.wrap(rawStore,'read','history-read'),
+    'append','history-append');
+  const backup=window.CalendarBridgeBackup.makeBackup(fetch,t);
+  const deviceId=await window.CalendarBridgeDeviceIdentity.makeIdentity(
+    chrome.storage.local,()=>crypto.randomUUID(),navigator.locks).getOrCreate();
+  const lock=window.CalendarBridgeBrowserLock.makeLock(navigator.locks);
+  const reader=profiler.wrap(
+    window.CalendarBridgeReadAdapter.makeReader(fetch,t,calendarId),
+    'getById','calendar-lookup');
+  const writer=profiler.wrap(
+    window.CalendarBridgeIsolatedInsert.makeWriter(fetch,t,calendarId),
+    'insertOnce','calendar-create');
+  const patcher=profiler.wrap(
+    window.CalendarBridgeIsolatedPatch.makePatcher(fetch,t,calendarId),
+    'patchOnce','calendar-update');
+  const verifiedBackup=profiler.wrap(backup,'verify','google-verify');
+  const createTransaction=authorization=>
+    window.CalendarBridgeTransactionSandbox.makeTransaction({
+      store,planner:window.CalendarBridgeSync,journal,
+      safety:window.CalendarBridgeCreateSafety,
+      recovery:window.CalendarBridgeCreateRecovery,
+      intent:window.CalendarBridgeCreateIntent,reader,writer,
+      accountId:acct,calendarId,subtle:crypto.subtle,
+      writeGate:window.CalendarBridgeWriteGate,
+      authorization,deviceId,
+      runExclusive:(a,c,fn)=>lock.runExclusive(a,c,fn)
+    });
+  const updateTransaction=authorization=>
+    window.CalendarBridgeUpdateTransaction.makeTransaction({
+      store,planner:window.CalendarBridgeSync,journal,
+      intent:window.CalendarBridgeUpdateIntent,
+      recovery:window.CalendarBridgeCreateRecovery,
+      reader,patcher,accountId:acct,calendarId,
+      deviceId,writeGate:window.CalendarBridgeWriteGate,
+      authorization,runExclusive:(a,c,fn)=>lock.runExclusive(a,c,fn)
+    });
+  const sync=window.CalendarBridgeRoutineSync.makeSync({
+    accountId:acct,calendarId,deviceId,
+    outlookPreview:()=>timed('outlook',outlookPreview),
+    parseICS:window.CalendarBridgePreview.parseICS,
+    captureGoogle:id=>timed('google',()=>backup.capture(id)),
+    store,journal,planner:window.CalendarBridgeSync,
+    backupTool:verifiedBackup,writeGate:window.CalendarBridgeWriteGate,
+    createTransaction,updateTransaction
+  });
+  return {sync,profiler};
+}
+reviewButton.addEventListener('click',async()=>{
+  if(busy)return;
+  invalidate();busy=true;reviewButton.disabled=true;
+  status.textContent='Reviewing safe changes against your complete Google calendar…';
+  try{
+    const calendarId=idInput.value.trim();
+    if(!calendarId||calendarId==='primary')
+      throw Error('Select your dedicated Work Schedule calendar');
+    const t=await token(),acct=await account(t);
+    const {sync,profiler}=await makeService(t,acct,calendarId);
+    const result=await sync.inspect();
+    review={...result,accountId:acct,calendarId};
+    const total=result.newCount+result.updateCount;
+    progress.max=Math.max(1,Math.min(total,25));
+    status.textContent='Sync review for '+result.calendarName+': '+
+      result.newCount+' NEW, '+result.updateCount+' rescheduled, '+
+      result.unchanged+' unchanged; '+result.googleEditsPreserved+
+      ' manual Google edits protected; '+result.deletedInGooglePreserved+
+      ' missing Google events preserved. '+
+      result.historyOutsideWindow+' mapped events outside Outlook export window.'+
+      (total?' Approve to apply up to 25 safe changes.':
+        ' Already synchronized; no changes required.')+
+      ' No events changed during review. '+
+      profiler.format();
+    applyButton.disabled=total===0;
+  }catch(e){
+    status.textContent='Sync review stopped: '+(e?.message||String(e))+
+      '. No events changed.';
+  }finally{busy=false;reviewButton.disabled=false;}
+});
+applyButton.addEventListener('click',async()=>{
+  if(busy||!review||consent.checked!==true||
+    idInput.value.trim()!==review.calendarId){
+    status.textContent='Review changes and explicitly approve before syncing.';
+    return;
+  }
+  const approvedReview=review;
+  invalidate();busy=true;reviewButton.disabled=true;
+  status.textContent='Applying reviewed safe changes. Keep popup open…';
+  let added=0,updated=0;
+  try{
+    const t=await token(),acct=await account(t);
+    if(acct!==approvedReview.accountId)
+      throw Error('Google account changed since review');
+    const {sync,profiler}=await makeService(t,acct,approvedReview.calendarId);
+    const result=await sync.run({
+      review:approvedReview,approved:true,maxWrites:25,
+      onProgress:p=>{
+        added=p.added;updated=p.updated;
+        progress.value=added+updated;
+        status.textContent='Synced '+(added+updated)+' changes ('+
+          added+' new, '+updated+' updated). Last: '+p.last+
+          '. Keep the popup open.';
+      }
+    });
+    if(result.state==='complete')
+      status.textContent='Sync complete: '+result.added+' new and '+
+        result.updated+' updated. '+result.skippedGoogleEdits+
+        ' Google edits preserved, '+result.preservedGoogleDeletions+
+        ' deleted/missing Google events untouched. '+
+        profiler.format();
+    else if(result.state==='limit-reached')
+      status.textContent='Synced '+result.added+' new and '+
+        result.updated+' updated; '+result.remaining+
+        ' safe changes remain. Review again to continue. '+
+        profiler.format();
+    else
+      status.textContent='Sync stopped after '+result.added+' new and '+
+        result.updated+' updated: '+result.reason+
+        '. Do not retry blindly; inspect history if a write is pending. '+
+        profiler.format();
+  }catch(e){
+    status.textContent='Sync stopped after up to '+added+' new and '+
+      updated+' updated: '+(e?.message||String(e))+
+      '. Inspect history before retrying.';
+  }finally{busy=false;reviewButton.disabled=false;}
+});
+});
