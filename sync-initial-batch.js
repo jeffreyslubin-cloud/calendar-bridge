@@ -105,7 +105,9 @@ function makeBatch({accountId,calendarId,deviceId,planner,journal,
          outlookCount:events.length,googleCount:g.eventCount}};
   }
   async function inspect(savedBackup) {
-    const events=await source(),g=await live(),s=await state();
+    const events=await source();
+    // Independent read-only snapshots can be acquired concurrently.
+    const [g,s]=await Promise.all([live(),state()]);
     const b=await verifyBackup(savedBackup,g);
     const info=await check(events,g,s);
     return {calendarName:b.calendarName,outlookCount:events.length,
@@ -133,8 +135,9 @@ function makeBatch({accountId,calendarId,deviceId,planner,journal,
       for(let n=0;n<maxCreates;n++) {
         let g,s,b,info;
         try {
-          g=await live();
-          s=await state();
+          // Read Google and Drive concurrently; both must pass every
+          // existing authorization and consistency check before any write.
+          [g,s]=await Promise.all([live(),state()]);
           b=await verifyBackup(savedBackup,g);
           info=await check(events,g,s);
         }catch(e){return {state:'halted',created,reason:e.message||String(e)};}
@@ -164,8 +167,7 @@ function makeBatch({accountId,calendarId,deviceId,planner,journal,
       // After the final attempt, verify the live calendar and every persisted
       // mapping before claiming the full import is complete.
       try {
-        const finalGoogle=await live();
-        const finalState=await state();
+        const [finalGoogle,finalState]=await Promise.all([live(),state()]);
         await verifyBackup(savedBackup,finalGoogle);
         const finalInfo=await check(events,finalGoogle,finalState);
         if(finalInfo.plan.counts.add===0)
