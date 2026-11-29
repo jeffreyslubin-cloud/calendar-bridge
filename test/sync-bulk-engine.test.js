@@ -121,8 +121,9 @@ function rig(n=170,mode='normal'){
   const again=await a.engine.inspect();
   assert.equal(again.ready,false);
   assert.ok(again.blockers.includes('pending-history'));
-  const attempt=await a.engine.run({review,approved:true});
-  assert.equal(attempt.state,'halted');assert.equal(a.groupPosts,1);
+  await assert.rejects(a.engine.run({review,approved:true}),/changed since review/);
+  await assert.rejects(a.engine.run({review:again,approved:true}),/approval/);
+  assert.equal(a.groupPosts,1);
   console.log('✓ partial failure commits verified subset and blocks further POST');
  }
  {
