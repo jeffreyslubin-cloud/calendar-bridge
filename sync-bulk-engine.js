@@ -26,7 +26,8 @@ function googleKey(events){
    String(a.id).localeCompare(String(b.id))));
 }
 function makeEngine({accountId,calendarId,deviceId,store,journal,
- readOutlook,readGoogle,reader,stager,committer,writer,subtle,runExclusive}={}){
+ readOutlook,readGoogle,reader,stager,committer,writer,subtle,runExclusive,
+ authorizeGroup=async()=>{}}={}){
  if(!accountId||!calendarId||calendarId==='primary'||!deviceId||
    !store||typeof store.read!=='function'||!journal||
    typeof journal.validHistory!=='function'||
@@ -36,7 +37,7 @@ function makeEngine({accountId,calendarId,deviceId,store,journal,
    !committer||typeof committer.commit!=='function'||
    !writer||typeof writer.insertGroup!=='function'||
    !subtle||typeof subtle.digest!=='function'||
-   typeof runExclusive!=='function')
+   typeof runExclusive!=='function'||typeof authorizeGroup!=='function')
    throw Error('Incomplete isolated bulk engine dependencies');
  let running=false;
  async function history(){
@@ -106,6 +107,10 @@ function makeEngine({accountId,calendarId,deviceId,store,journal,
          return {state:'complete',created,groups,remaining:0};
        }
        const selected=plan.newEvents.slice(0,groupSize);
+       // A live caller may insist on a fresh, checksum-verified backup and
+       // full write-gate approval before any pending intent is persisted.
+       await authorizeGroup({events,googleEvents:g,history:s.history,
+         selected,headId:s.head.fileId});
        // Only the pure existing planner may choose additions. The event
        // construction and deterministic ID logic are shared with legacy sync.
        const existingPlan=planner.plan(events,g,s.history,{
