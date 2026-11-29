@@ -112,6 +112,14 @@
             <span>I explicitly approve creating up to THREE new appointments listed in the test review on my selected Google calendar. This is a LIVE test.</span>
           </label>
           <button id="bulkLiveApplyButton" type="button" class="google-connect-button" disabled>Run approved fast-import LIVE test (max 3)</button>
+          <p>Interrupted test? Use GET-only recovery below before any additional import. A missing event stays pending; recovery never retries its creation.</p>
+          <button id="bulkRecoveryReviewButton" type="button" class="google-connect-button">Review pending bulk creations (NO changes)</button>
+          <p id="bulkRecoveryStatus" class="google-connect-status" role="status" aria-live="polite">No bulk recovery review performed.</p>
+          <label class="check" for="bulkRecoveryApprove">
+            <input type="checkbox" id="bulkRecoveryApprove">
+            <span>I approve checking pending Google event IDs and recording ONLY already-existing, verified appointments in Drive history. No Calendar writes.</span>
+          </label>
+          <button id="bulkRecoveryApplyButton" type="button" class="google-connect-button" disabled>Reconcile pending bulk creations (GET-only)</button>
         </details>
         <details class="field" id="syncAdvancedTools">
           <summary>Advanced setup, migration and recovery tools</summary>
@@ -365,6 +373,7 @@
     <script src="sync-bulk-insert.js"></script>
     <script src="sync-bulk-lock.js"></script>
     <script src="sync-bulk-engine.js"></script>
+    <script src="sync-bulk-recovery.js"></script>
     <script src="sync-bulk-live-validation-ui.js"></script>
 </body>
 </html>
