@@ -67,6 +67,14 @@ assert(loadedScripts.includes('sync-routine-add.js'));
 assert(loadedScripts.includes('sync-routine-add-ui.js'));
 assert(loadedScripts.includes('sync-routine-sync.js'));
 assert(loadedScripts.includes('sync-routine-sync-ui.js'));
+assert(loadedScripts.includes('sync-profiler.js'));
+assert(loadedScripts.indexOf('sync-profiler.js') <
+       loadedScripts.indexOf('sync-routine-sync-ui.js'));
+const timedUI=read('sync-routine-sync-ui.js');
+assert(timedUI.includes("profiler.wrap(rawStore,'read','history-read')")||
+       timedUI.includes("profiler.wrap(\n    profiler.wrap(rawStore,'read','history-read')"));
+assert(timedUI.includes("profiler.format()"));
+
 assert(loadedScripts.includes('sync-calendar-preference-ui.js'));
 assert(loadedScripts.includes('sync-pending-recovery.js'));
 assert(loadedScripts.includes('sync-pending-recovery-ui.js'));
