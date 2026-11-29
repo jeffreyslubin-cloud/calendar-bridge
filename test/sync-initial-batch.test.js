@@ -108,7 +108,7 @@ function rig(mode='normal'){
    approved:true,review:verifiedReview,maxCreates:10});
  assert.strictEqual(verifiedResult.state,'complete');
  assert.strictEqual(verified.posts,3);
- assert.strictEqual(h.reads-verified.reads,6,
+ assert.strictEqual(firstRunReads-verified.reads,6,
    'two redundant post-append reads must be skipped per created event');
  assert.deepStrictEqual(verified.history,h.history);
  console.log('✓ verified Drive receipt saves two redundant history reads per import');
