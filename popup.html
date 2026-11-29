@@ -81,8 +81,10 @@
         </div>
 
         <div class="field">
-            <label for="googleCalendarId">Google work calendar</label>
-            <input type="text" id="googleCalendarId" value="primary" placeholder="primary or calendar ID" spellcheck="false">
+            <label for="googleCalendarId">Google Calendar destination</label>
+            <input type="text" id="googleCalendarId" value="primary" placeholder="Google calendar ID" spellcheck="false">
+            <button type="button" id="syncSelectPrimaryCalendarButton" class="google-connect-button">Use my primary Google Calendar</button>
+            <p id="syncSelectPrimaryCalendarStatus" class="google-connect-status" role="status" aria-live="polite">Selecting a destination does not import or change appointments. A verified empty-calendar backup and explicit approval are required before the first import.</p>
             <small>Select the dedicated Work Schedule calendar ID, never primary. This selection is remembered in this browser.</small>
         </div>
         <div class="field" id="syncNow">
