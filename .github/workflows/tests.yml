@@ -5,6 +5,7 @@ on:
     branches:
       - feature-google-preview-sync
       - feature-primary-calendar-sync
+      - feature-fast-bulk-import
   pull_request:
 
 permissions:
