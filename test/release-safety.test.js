@@ -90,7 +90,7 @@ assert(recoveryCore.includes('resumePending(uid)'));
 
 assert(loadedScripts.includes('sync-confirm-google-deletion.js'));
 assert(loadedScripts.includes('sync-confirm-google-deletion-ui.js'));
-assert(html.includes('Sync reviewed safe changes (LIVE)'));
+assert(html.includes('Apply reviewed changes'));
 assert(html.includes('<input type="checkbox" id="syncNowApprove">'));
 const nowUI=read('sync-routine-sync-ui.js');
 assert(nowUI.includes('consent.checked!==true'));
