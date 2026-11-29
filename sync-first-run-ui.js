@@ -31,7 +31,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  button.addEventListener('click',async()=>{
    const id=calendarInput.value.trim();
    if(id==='primary'||!id){
-     output.textContent='Select the dedicated Google calendar, not primary.';
+     output.textContent='Select a Google calendar using its full ID or the Use my primary Google Calendar button.';
      return;
    }
    if(approval.checked!==true||file.files?.length!==1){
