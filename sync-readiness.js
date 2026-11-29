@@ -2,6 +2,8 @@
 // No event or Drive writes and no automatic first-run initialization.
 (function(root){
 'use strict';
+const eventView=typeof module!=='undefined'&&module.exports?
+  require('./sync-google-event-view.js'):root.CalendarBridgeGoogleEventView;
 async function assess({sourceResponse,calendarBackup,historyState,accountId,calendarId,
     parseICS,planner}) {
     if(!sourceResponse||typeof sourceResponse.ics!=='string'||
@@ -23,7 +25,7 @@ async function assess({sourceResponse,calendarBackup,historyState,accountId,cale
         blockers.push('Outlook contains repeated appointment identities');
     if(calendarBackup.eventCount!==calendarBackup.backup.events.length)
         blockers.push('Google calendar event count mismatch');
-    const calendarEvents=calendarBackup.backup.events;
+    const calendarEvents=eventView.active(calendarBackup.backup.events);
     if(calendarEvents.some(e=>e.recurrence||e.recurringEventId))
         blockers.push('Recurring Google events require separate matching review');
     let preview=null;
