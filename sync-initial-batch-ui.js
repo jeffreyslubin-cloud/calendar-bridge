@@ -59,17 +59,24 @@ async function outlookPreview(){
         });
     });
 }
-function dependencies(t,acct,calendarId){
+function dependencies(t,acct,calendarId,profiler){
     const journal=window.CalendarBridgeHistoryJournal;
-    const store=window.CalendarBridgeDriveJournal.makeStore(
+    const rawStore=window.CalendarBridgeDriveJournal.makeStore(
         fetch,t,journal,()=>crypto.randomUUID());
-    const backupTool=window.CalendarBridgeBackup.makeBackup(fetch,t);
+    const store=profiler.wrap(profiler.wrap(rawStore,'read','history-read'),
+        'append','history-append');
+    const rawBackup=window.CalendarBridgeBackup.makeBackup(fetch,t);
+    const backupTool=profiler.wrap(rawBackup,'verify','google-verify');
     const lock=window.CalendarBridgeBrowserLock.makeLock(navigator.locks);
-    const reader=window.CalendarBridgeReadAdapter.makeReader(fetch,t,calendarId);
-    const writer=window.CalendarBridgeIsolatedInsert.makeWriter(fetch,t,calendarId);
+    const reader=profiler.wrap(
+        window.CalendarBridgeReadAdapter.makeReader(fetch,t,calendarId),
+        'getById','calendar-lookup');
+    const writer=profiler.wrap(
+        window.CalendarBridgeIsolatedInsert.makeWriter(fetch,t,calendarId),
+        'insertOnce','calendar-create');
     return {journal,store,backupTool,lock,reader,writer};
 }
-async function makeBatch(t,acct,calendarId,parts) {
+async function makeBatch(t,acct,calendarId,parts,profiler) {
     const deviceId=await window.CalendarBridgeDeviceIdentity.makeIdentity(
         chrome.storage.local,()=>crypto.randomUUID(),navigator.locks)
         .getOrCreate();
@@ -89,8 +96,10 @@ async function makeBatch(t,acct,calendarId,parts) {
        journal:parts.journal,store:parts.store,
        backupVerifier:window.CalendarBridgeBackupVerify,
        backupTool:parts.backupTool,writeGate:window.CalendarBridgeWriteGate,
-       outlookPreview,parseICS:window.CalendarBridgePreview.parseICS,
-       captureGoogle:id=>parts.backupTool.capture(id),transactionFactory
+       outlookPreview:()=>profiler.measure('outlook',outlookPreview),
+       parseICS:window.CalendarBridgePreview.parseICS,
+       captureGoogle:id=>profiler.measure('google',()=>parts.backupTool.capture(id)),
+       transactionFactory
     });
 }
 async function selectedBackup(){
@@ -111,9 +120,10 @@ previewButton.addEventListener('click',async()=>{
         if(!calendarId||calendarId==='primary')
           throw Error('Use the full Google Calendar ID; for primary, click Use my primary Google Calendar');
         const t=await token(),acct=await accountId(t);
-        const parts=dependencies(t,acct,calendarId);
+        const profiler=window.CalendarBridgeSyncProfiler.makeProfiler();
+        const parts=dependencies(t,acct,calendarId,profiler);
         const b=await selectedBackup();
-        const batch=await makeBatch(t,acct,calendarId,parts);
+        const batch=await makeBatch(t,acct,calendarId,parts,profiler);
         const review=await batch.inspect(b);
         if(review.remaining<1)
           throw Error('No appointments remain to import');
@@ -141,12 +151,13 @@ startButton.addEventListener('click',async()=>{
     approval.checked=false;
     let created=0;
     status.textContent='Starting approved import. Keep the extension popup open…';
+    const profiler=window.CalendarBridgeSyncProfiler.makeProfiler();
     try{
         const t=await token(),acct=await accountId(t);
         if(acct!==reviewed.accountId)throw Error('Google account changed');
         const b=await selectedBackup();
-        const parts=dependencies(t,acct,reviewed.calendarId);
-        const batch=await makeBatch(t,acct,reviewed.calendarId,parts);
+        const parts=dependencies(t,acct,reviewed.calendarId,profiler);
+        const batch=await makeBatch(t,acct,reviewed.calendarId,parts,profiler);
         const result=await batch.run({
             savedBackup:b,approved:true,review:reviewed,
             maxCreates:Math.min(reviewed.remaining,170),
@@ -163,15 +174,17 @@ startButton.addEventListener('click',async()=>{
                ' appointments added. '+(result.state==='complete'?
                'All Outlook appointments accounted for.':
                'Review again to continue remaining appointments.')+
-               ' Existing appointments were not recreated.';
+               ' Existing appointments were not recreated. '+profiler.format();
         else
             status.textContent='Batch STOPPED safely after '+result.created+
               ' additions: '+result.reason+
-              '. Do not restart blindly; review the current history first.';
+              '. Do not restart blindly; review the current history first. '+
+              profiler.format();
     }catch(e){
         status.textContent='Batch STOPPED after up to '+created+
            ' confirmed additions: '+(e?.message||String(e))+
-           '. Do not restart blindly; review current history.';
+           '. Do not restart blindly; review current history. '+
+           profiler.format();
     }finally{
         reviewed=null;busy=false;previewButton.disabled=false;
         startButton.disabled=true;
