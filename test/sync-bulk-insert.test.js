@@ -93,7 +93,7 @@ const request={pending:pending(10),events:pending(10).map(payload),
     events:[{...request.events[0],id:'wrong'}],verifiedHeadId:'head'}),/mismatched/);
   await assert.rejects(invalid.insertGroup({pending:[request.pending[0]],
     events:[{...request.events[0],extendedProperties:{private:{
-      calendarBridge:'v1',calendarBridgeUid:'different'}}],verifiedHeadId:'head'}),/mismatched/);
+      calendarBridge:'v1',calendarBridgeUid:'different'}}}],verifiedHeadId:'head'}),/mismatched/);
   await assert.rejects(invalid.insertGroup({pending:[request.pending[0]],
     events:[{...request.events[0],start:{date:'2027-03-01'}}],verifiedHeadId:'head'}),/mismatched/);
   assert.equal(posts,0,'invalid payloads must fail before network');
