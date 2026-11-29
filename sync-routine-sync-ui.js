@@ -9,11 +9,14 @@ const applyButton=document.getElementById('syncNowApplyButton');
 const consent=document.getElementById('syncNowApprove');
 const status=document.getElementById('syncNowStatus');
 const progress=document.getElementById('syncNowProgress');
+const approvalRow=consent.closest('label');
 if(!idInput||!reviewButton||!applyButton||!consent||!status||!progress)return;
 let review=null,busy=false;
 function invalidate(){
   review=null;consent.checked=false;applyButton.disabled=true;
   progress.value=0;
+  if(approvalRow)approvalRow.hidden=true;
+  progress.hidden=true;applyButton.hidden=true;
 }
 idInput.addEventListener('input',invalidate);
 for(const key of ['timezone','exportDays','calendarName',
@@ -133,6 +136,8 @@ reviewButton.addEventListener('click',async()=>{
       ' No events changed during review. '+
       profiler.format();
     applyButton.disabled=total===0;
+    if(approvalRow)approvalRow.hidden=total===0;
+    applyButton.hidden=total===0;progress.hidden=total===0;
   }catch(e){
     status.textContent='Sync review stopped: '+(e?.message||String(e))+
       '. No events changed.';
@@ -145,7 +150,7 @@ applyButton.addEventListener('click',async()=>{
     return;
   }
   const approvedReview=review;
-  invalidate();busy=true;reviewButton.disabled=true;
+  invalidate();progress.hidden=false;busy=true;reviewButton.disabled=true;
   status.textContent='Applying reviewed safe changes. Keep popup open…';
   let added=0,updated=0;
   try{
