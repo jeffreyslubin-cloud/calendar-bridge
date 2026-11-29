@@ -14,47 +14,64 @@
 
     <!-- Ready state: on an Outlook page -->
     <main id="readyState" hidden>
-      <section class="google-connect" aria-label="Google Calendar connection">
-        <div class="field-label">Google Calendar connection</div>
-        <button id="googleConnectButton" type="button" class="google-connect-button">Connect Google Calendar</button>
-        <p id="googleConnectStatus" class="google-connect-status" role="status" aria-live="polite">Not connected. Connection test only; no events will be changed.</p>
-        <details class="advanced-diagnostics">
-          <summary>Advanced storage diagnostics</summary>
-          <button id="driveCheckButton" type="button" class="google-connect-button">Check Drive storage (read only)</button>
-          <p id="driveCheckStatus" class="google-connect-status" role="status" aria-live="polite">Storage not checked.</p>
-          <button id="driveDiagnosticButton" type="button" class="google-connect-button">Test Drive save and read</button>
-          <p id="driveDiagnosticStatus" class="google-connect-status" role="status" aria-live="polite">Creates one test-only hidden file; never edits calendars or sync history.</p>
-        </details>
-      </section>
       <div class="form-scroll">
-        <div class="field" id="syncMainHeading">
-          <div class="field-label"><strong>Outlook → Google Calendar</strong></div>
-          <p>Choose your destination, review the proposed changes, then approve the sync. Existing Google edits and deletions are protected.</p>
-        </div>
-        <div class="field">
-            <label for="googleCalendarId">Google Calendar destination</label>
-            <input type="text" id="googleCalendarId" value="primary" placeholder="Google calendar ID" spellcheck="false">
-            <button type="button" id="syncSelectPrimaryCalendarButton" class="google-connect-button">Use my primary Google Calendar</button>
-            <p id="syncSelectPrimaryCalendarStatus" class="google-connect-status" role="status" aria-live="polite">Selecting a destination does not import or change appointments. A verified empty-calendar backup and explicit approval are required before the first import.</p>
-            <small>For your primary calendar, use the button above to resolve its full ID. This selection is remembered in this browser.</small>
+        <p class="sync-intro">Keep your Outlook appointments in Google Calendar. Review changes before anything is saved.</p>
+        <div class="field sync-destination">
+          <label for="googleCalendarId">Google calendar</label>
+          <input type="text" id="googleCalendarId" value="primary" placeholder="Google calendar ID" spellcheck="false">
+          <button type="button" id="syncSelectPrimaryCalendarButton" class="google-connect-button">Select my primary calendar</button>
+          <p id="syncSelectPrimaryCalendarStatus" class="google-connect-status" role="status" aria-live="polite">Select your Google calendar before syncing.</p>
         </div>
         <div class="field" id="syncNow">
-          <div class="field-label"><strong>Ongoing Outlook → Google synchronization</strong></div>
-          <p>Find new and rescheduled Outlook appointments. Protect Google-side corrections and deletions. Nothing changes until you approve.</p>
-          <button id="syncNowReviewButton" type="button" class="google-connect-button">Review sync now (no changes)</button>
+          <div class="sync-section-heading"><strong>Sync changes</strong><span>Everyday updates</span></div>
+          <p class="sync-help">Add new appointments and update Outlook reschedules. Changes you made in Google stay protected.</p>
+          <button id="syncNowReviewButton" type="button" class="google-connect-button">Review changes</button>
           <p id="syncNowStatus" class="google-connect-status" role="status" aria-live="polite">No sync review performed yet.</p>
-          <progress id="syncNowProgress" value="0" max="25" style="width:100%"></progress>
-          <label class="check" for="syncNowApprove">
+          <progress id="syncNowProgress" value="0" max="25" style="width:100%" hidden></progress>
+          <label class="check sync-consent" for="syncNowApprove" hidden>
             <input type="checkbox" id="syncNowApprove">
             <span class="box" aria-hidden="true"></span>
-            <span>I approve ONLY the safe new and Outlook-changed appointments identified above. Preserve Google-side edits and deletions; never delete Google events.</span>
+            <span>I reviewed the proposed changes and approve syncing them. Keep my Google edits and deletions.</span>
           </label>
-          <button id="syncNowApplyButton" type="button" class="google-connect-button" disabled>Sync reviewed safe changes (LIVE)</button>
+          <button id="syncNowApplyButton" type="button" class="google-connect-button sync-confirm" disabled hidden>Apply reviewed changes</button>
         </div>
 
 
+        <details class="field sync-large-import" id="bulkLiveValidation">
+          <summary>Import a large schedule <span class="sync-optional">New appointments only</span></summary>
+
+                    <p>Import up to 200 new appointments per approval. Review the full list first. Existing Google appointments remain untouched.</p>
+          <button id="bulkLiveReviewButton" type="button" class="google-connect-button">Review new appointments</button>
+          <p id="bulkLiveStatus" class="google-connect-status" role="status" aria-live="polite">No import reviewed.</p>
+          <progress id="bulkLiveProgress" value="0" max="1" style="width:100%" hidden></progress>
+          <div id="bulkLiveProposedPanel" hidden>
+            <p><strong>Appointments proposed for creation — review every entry:</strong></p>
+            <ol id="bulkLiveProposedList" class="bulk-proposed-list"></ol>
+          </div>
+          <label class="check sync-consent" for="bulkLiveApprove" hidden>
+            <input type="checkbox" id="bulkLiveApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I reviewed the complete list and approve creating these new Google appointments.</span>
+          </label>
+          <button id="bulkLiveApplyButton" type="button" class="google-connect-button sync-confirm" disabled hidden>Import reviewed appointments</button>
+          <details class="field" id="bulkRecoveryTools">
+            <summary>Recover an interrupted import</summary>
+            <p>Recheck pending appointments without creating duplicates.</p>
+          <button id="bulkRecoveryReviewButton" type="button" class="google-connect-button">Review pending bulk creations (NO changes)</button>
+          <p id="bulkRecoveryStatus" class="google-connect-status" role="status" aria-live="polite">No bulk recovery review performed.</p>
+          <label class="check" for="bulkRecoveryApprove">
+            <input type="checkbox" id="bulkRecoveryApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I approve checking pending Google event IDs and recording ONLY already-existing, verified appointments in Drive history. No Calendar writes.</span>
+          </label>
+          <button id="bulkRecoveryApplyButton" type="button" class="google-connect-button" disabled>Reconcile pending bulk creations (GET-only)</button>
+          </details>
+        </details>
+
+        <details class="field sync-settings" id="syncSettings">
+          <summary>Settings and connection</summary>
         <details class="field" id="syncSourceOptions">
-          <summary>Outlook scan settings</summary>
+          <summary>Outlook settings</summary>
           <div class="field">
             <label for="calendarName">Calendar name</label>
             <input type="text" id="calendarName" placeholder="Auto-detected from Outlook" maxlength="100">
@@ -117,9 +134,24 @@
 
 
         </details>
+
+      <section class="google-connect" aria-label="Google Calendar connection">
+        <div class="field-label">Google Calendar connection</div>
+        <button id="googleConnectButton" type="button" class="google-connect-button">Connect Google Calendar</button>
+        <p id="googleConnectStatus" class="google-connect-status" role="status" aria-live="polite">Not connected. Connection test only; no events will be changed.</p>
+        <details class="advanced-diagnostics">
+          <summary>Storage diagnostics</summary>
+          <button id="driveCheckButton" type="button" class="google-connect-button">Check Drive storage (read only)</button>
+          <p id="driveCheckStatus" class="google-connect-status" role="status" aria-live="polite">Storage not checked.</p>
+          <button id="driveDiagnosticButton" type="button" class="google-connect-button">Test Drive save and read</button>
+          <p id="driveDiagnosticStatus" class="google-connect-status" role="status" aria-live="polite">Creates one test-only hidden file; never edits calendars or sync history.</p>
+        </details>
+      </section>
+
+        </details>
         <details class="field" id="syncMaintenance">
-          <summary>Advanced tools, diagnostics and legacy exports</summary>
-          <p>Only use these for troubleshooting, recovery, testing or exporting an .ics file. Regular synchronization uses the review and approval controls above.</p>
+          <summary>Troubleshooting and older tools</summary>
+          <p>These controls are retained for recovery and legacy workflows. You do not need them for normal synchronization.</p>
         <details class="field" id="deviceHandover">
           <summary>Repair sync ownership after reinstall — advanced</summary>
           <p>Only use after reinstalling Calendar Bridge. This inspects the existing Drive history and a checksum-verified Google Calendar backup. No appointments will be created, edited, or deleted. A separate explicit approval is needed to assign the current browser as history writer.</p>
@@ -131,32 +163,6 @@
             <span>I confirm this is my intended Google account/calendar and authorize transferring ONLY the existing history writer identity to this browser. Keep all appointments and mappings unchanged.</span>
           </label>
           <button id="deviceHandoverTransferButton" type="button" class="google-connect-button" disabled>Transfer verified history ownership (NO Calendar writes)</button>
-        </details>
-        <details class="field" id="bulkLiveValidation">
-          <summary>Fast bulk import — reviewed new appointments</summary>
-          <p>Create only new appointments after reviewing the complete proposed list. Imports run in verified groups of up to ten, with a maximum of 200 per approval. Does not update, delete, or recreate mapped appointments. Keep this popup open until completion.</p>
-          <button id="bulkLiveReviewButton" type="button" class="google-connect-button">Review new appointments for bulk import (NO changes)</button>
-          <p id="bulkLiveStatus" class="google-connect-status" role="status" aria-live="polite">No bulk-import review performed. Regular sync above remains unchanged.</p>
-          <progress id="bulkLiveProgress" value="0" max="1" style="width:100%"></progress>
-          <div id="bulkLiveProposedPanel" hidden>
-            <p><strong>Appointments proposed for creation — review every entry:</strong></p>
-            <ol id="bulkLiveProposedList" class="bulk-proposed-list"></ol>
-          </div>
-          <label class="check" for="bulkLiveApprove">
-            <input type="checkbox" id="bulkLiveApprove">
-            <span class="box" aria-hidden="true"></span>
-            <span>I explicitly approve creating ALL the new appointments in the complete review list above, on the selected Google calendar. This is a LIVE import; existing appointments must remain unchanged.</span>
-          </label>
-          <button id="bulkLiveApplyButton" type="button" class="google-connect-button" disabled>Import ALL reviewed new appointments (LIVE)</button>
-          <p>Interrupted import? Use GET-only recovery below before another import. Unresolved events remain pending; recovery never blindly retries creation.</p>
-          <button id="bulkRecoveryReviewButton" type="button" class="google-connect-button">Review pending bulk creations (NO changes)</button>
-          <p id="bulkRecoveryStatus" class="google-connect-status" role="status" aria-live="polite">No bulk recovery review performed.</p>
-          <label class="check" for="bulkRecoveryApprove">
-            <input type="checkbox" id="bulkRecoveryApprove">
-            <span class="box" aria-hidden="true"></span>
-            <span>I approve checking pending Google event IDs and recording ONLY already-existing, verified appointments in Drive history. No Calendar writes.</span>
-          </label>
-          <button id="bulkRecoveryApplyButton" type="button" class="google-connect-button" disabled>Reconcile pending bulk creations (GET-only)</button>
         </details>
         <details class="field" id="syncAdvancedTools">
           <summary>Advanced setup, migration and recovery tools</summary>
