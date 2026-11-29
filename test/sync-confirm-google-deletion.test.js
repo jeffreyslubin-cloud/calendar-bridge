@@ -31,7 +31,9 @@ function mock(overrides={}){
     skippedCount:0,eventCount:1,ics:'fixture'}),
   parseICS:()=>[event],
   getById:async()=>{reads++;return status===200?
-     {state:'found',event:{id:'google-1'}}:
+     {state:'found',event:{id:'google-1',status:'confirmed'}}:
+     status===201?
+     {state:'found',event:{id:'google-1',status:'cancelled'}}:
      {state:'not-found-unconfirmed',status};},
   runExclusive:async(a,c,fn)=>fn(),
   ...overrides
@@ -54,6 +56,14 @@ function mock(overrides={}){
    calendarId:'work',completeOutlook:true,completeGoogle:true
  }).counts.add,0);
  console.log('✓ two independent missing GETs and access check record a durable tombstone');
+ reset();status=201;
+ const cancelled=mock(),cr=await cancelled.inspect();
+ const crResult=await cancelled.exclude({review:cr,approved:true});
+ assert.strictEqual(crResult.state,'excluded');
+ assert.strictEqual(reads,2);
+ assert.strictEqual(history.entries[event.uid].state,'excluded');
+ console.log('✓ HTTP 200 cancelled tombstones accepted only after two matching GETs');
+
  reset();status=200;
  const again=mock(),r=await again.inspect();
  await assert.rejects(again.exclude({review:r,approved:true}),/first GET/);
