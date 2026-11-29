@@ -1,7 +1,8 @@
 // Slice 6: orchestrate the isolated bulk components for mock-driven testing.
 // NOT loaded by popup/manifest. No automatic fallback or retry of Calendar POST.
 // The caller must supply complete, authoritative Outlook and Google scans.
-// Live UI authorization, account checks and run-long locking are Slice 7–9 work.
+// Live UI authorization and account checks remain for Slices 8–9.
+// The injected lock scope must use the same Web Lock as ordinary sync.
 (function(root){
 'use strict';
 const bulk=typeof module!=='undefined'&&module.exports?
@@ -23,7 +24,7 @@ function googleKey(events){
    String(a.id).localeCompare(String(b.id))));
 }
 function makeEngine({accountId,calendarId,deviceId,store,journal,
- readOutlook,readGoogle,reader,stager,committer,writer,subtle}={}){
+ readOutlook,readGoogle,reader,stager,committer,writer,subtle,runExclusive}={}){
  if(!accountId||!calendarId||calendarId==='primary'||!deviceId||
    !store||typeof store.read!=='function'||!journal||
    typeof journal.validHistory!=='function'||
@@ -32,7 +33,8 @@ function makeEngine({accountId,calendarId,deviceId,store,journal,
    !stager||typeof stager.stage!=='function'||
    !committer||typeof committer.commit!=='function'||
    !writer||typeof writer.insertGroup!=='function'||
-   !subtle||typeof subtle.digest!=='function')
+   !subtle||typeof subtle.digest!=='function'||
+   typeof runExclusive!=='function')
    throw Error('Incomplete isolated bulk engine dependencies');
  let running=false;
  async function history(){
@@ -86,7 +88,7 @@ function makeEngine({accountId,calendarId,deviceId,store,journal,
    let created=0,groups=0;
    const stopped=(reason,extra={})=>({
      state:'halted',created,groups,reason,...extra});
-   try{
+   try{return await runExclusive(async()=>{
      const events=await outlook();
      if(sourceKey(events)!==review.sourceDigest)
        throw Error('Outlook changed since review');
@@ -198,7 +200,7 @@ function makeEngine({accountId,calendarId,deviceId,store,journal,
      return plan.newEvents.length?
        {state:'limit-reached',created,groups,remaining:plan.newEvents.length}:
        {state:'complete',created,groups,remaining:0};
-   }finally{running=false;}
+   });}finally{running=false;}
  }
  return {inspect,run};
 }
