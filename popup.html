@@ -159,6 +159,18 @@
           </label>
           <button id="syncRoutineAddRunButton" type="button" class="google-connect-button" disabled>Sync new appointments (LIVE)</button>
         </details>
+        <details class="field" id="syncUpdateSingle">
+          <summary>Review changed Outlook appointments — LIVE update</summary>
+          <p>Updates exactly ONE Outlook-changed appointment at a time, only if the existing Google appointment still matches its last-synchronized values. No automatic overwriting of Google edits. Does not delete any event.</p>
+          <button id="syncUpdatePreviewButton" type="button" class="google-connect-button">Review one Outlook change (no changes)</button>
+          <p id="syncUpdateStatus" class="google-connect-status" role="status" aria-live="polite">No update reviewed.</p>
+          <label class="check" for="syncUpdateApprove">
+            <input type="checkbox" id="syncUpdateApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I approve applying ONLY the exact single Outlook schedule change shown above to my dedicated Work Schedule calendar.</span>
+          </label>
+          <button id="syncUpdateRunButton" type="button" class="google-connect-button" disabled>Apply ONE reviewed Outlook change (LIVE)</button>
+        </details>
         <section id="previewResult" class="preview-result" hidden aria-live="polite"></section>
         <div class="field">
             <label for="timezone">Timezone</label>
@@ -277,5 +289,10 @@
     <script src="sync-routine-review-ui.js"></script>
     <script src="sync-routine-add.js"></script>
     <script src="sync-routine-add-ui.js"></script>
+    <script src="sync-update-intent.js"></script>
+    <script src="sync-patch-isolated.js"></script>
+    <script src="sync-update-transaction.js"></script>
+    <script src="sync-routine-update.js"></script>
+    <script src="sync-routine-update-ui.js"></script>
 </body>
 </html>
