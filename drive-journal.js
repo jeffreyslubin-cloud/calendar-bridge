@@ -125,8 +125,21 @@ function makeStore(fetchImpl, token, journal, uuid, options = {}) {
         const entries = await listFiles();
         const key=checkpointKey(accountId,calendarId);
         const checkpoint=await loadCheckpoint(key);
-        // Missing or altered historic metadata never silently authorizes
-        // another write. Re-read the full chain to check any discrepancy.
+        // A fingerprint change to a previously verified immutable snapshot
+        // is tampering/corruption, NOT a normal cache miss. Fail closed.
+        if(checkpoint?.version===1&&checkpoint.accountId===accountId&&
+           checkpoint.calendarId===calendarId&&
+           Array.isArray(checkpoint.files)) {
+            const listed=new Map(entries.map(f=>[f.id,f]));
+            for(const previous of checkpoint.files) {
+                const current=listed.get(previous.id);
+                if(current && previous.signature &&
+                   fingerprint(current)!==previous.signature)
+                    throw Error('Verified immutable history snapshot changed; recovery required');
+            }
+        }
+        // A missing snapshot, incomplete checkpoint, or unexpected new file
+        // falls back to full chain validation (or verified-prefix extension).
         const usable=reusableCheckpoint(checkpoint,entries,accountId,calendarId);
         const cachedRows=usable?checkpointRows(checkpoint,accountId,calendarId):[];
         const oldIds=new Set(cachedRows.map(r=>r.fileId));
