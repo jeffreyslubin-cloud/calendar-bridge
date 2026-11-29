@@ -204,7 +204,7 @@ applyButton.addEventListener('click',async()=>{
    status.textContent='Review the complete appointment list and approve the import first.';
    return;
  }
- const review=reviewed;invalidate();busy=true;
+ const review=reviewed;invalidate();progress.max=review.newCount;busy=true;
  reviewButton.disabled=true;applyButton.disabled=true;
  let confirmed=0;
  status.textContent='Bulk import running: '+review.newCount+' approved new appointments. Keep popup open…';
