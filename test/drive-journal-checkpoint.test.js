@@ -68,10 +68,10 @@ const store=()=>D.makeStore(fake,'token',J,()=> 'uuid'+(files.length+1),
   console.log('✓ append rechecks head and persists checkpoint, new popup trusts verified prefix');
 
   files[7].md5='changed-md5';
-  a=await store().read('acct','work');
-  assert.strictEqual(a.head.fileId,appended.fileId);
-  assert.strictEqual(reads,92,'fingerprint change forces full history re-verification');
-  console.log('✓ changed historical metadata fails back to full-chain verification');
+  await assert.rejects(store().read('acct','work'),/immutable history snapshot changed/);
+  assert.strictEqual(reads,46,'changed verified history must halt before media reads');
+  console.log('✓ altered historical fingerprint fails closed before any writes');
+  files[7].md5='md5-7';
 
   const fork=J.snapshot(45,'history-44',history,'2026-11-28T12:00:00.000Z');
   files.push({id:'fork',name:D.PREFIX+'0000045-fork.json',
