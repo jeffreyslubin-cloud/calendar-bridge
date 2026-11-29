@@ -199,7 +199,10 @@ function makeStore(fetchImpl, token, journal, uuid, options = {}) {
         // check for competing snapshots and fail if another writer raced.
         const checked = await read(accountId, calendarId);
         if (checked.head?.fileId !== result.id) throw Error('Snapshot race; recovery required');
-        return {fileId:result.id, generation};
+        // Return the exact authoritative, resolved state already verified
+        // after POST. Transaction callers can validate it without issuing
+        // another identical Drive listing/chain read.
+        return {fileId:result.id, generation, verifiedState:checked};
     }
     return {listFiles, read, append};
 }
