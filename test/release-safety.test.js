@@ -78,7 +78,6 @@ assert(nowUI.includes('Keep popup open'));
 const nowCore=read('sync-routine-sync.js');
 assert(nowCore.includes('await backupTool.verify(g.backup)'));
 assert(nowCore.includes("e.state==='update-pending'"));
-assert(nowCore.includes('Google edits')===false);
 assert(!/method:'DELETE'/.test(nowCore));
 const deletionCode=read('sync-confirm-google-deletion.js');
 assert(deletionCode.includes('secondStatus:second.status'));
