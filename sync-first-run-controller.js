@@ -4,6 +4,8 @@
 // backup and a complete, fresh Outlook preview.
 (function(root){
 'use strict';
+const eventView=typeof module!=='undefined'&&module.exports?
+  require('./sync-google-event-view.js'):root.CalendarBridgeGoogleEventView;
 async function initialize({
  calendarId,accountId,backup,approved,sourceResponse,
  parseICS,backupTool,backupVerifier,captureLive,
@@ -25,7 +27,7 @@ async function initialize({
     new Set(events.map(e=>e.uid)).size!==events.length)
     throw Error('Outlook identity/count mismatch; no history initialized');
  const verified=await backupVerifier.verifySelection(backup,calendarId,backupTool);
- if(verified.eventCount!==0)
+ if(verified.activeEventCount!==0)
     throw Error('Downloaded backup is not from an empty calendar');
  const deviceId=await deviceIdentity.getOrCreate();
  return lock.runExclusive(accountId,calendarId,async()=>{
@@ -34,7 +36,8 @@ async function initialize({
     if(prior?.state!=='uninitialized'||prior.head!==null)
        throw Error('Sync history already exists; initialization is forbidden');
     const live=await captureLive(calendarId);
-    if(live.eventCount!==0||live.backup.events.length!==0)
+    if(live.eventCount!==live.backup.events.length||
+       eventView.active(live.backup.events).length!==0)
        throw Error('Google destination is no longer empty');
     if(live.calendar?.id!==calendarId||
        live.calendar.summary!==verified.calendarName||
@@ -44,7 +47,7 @@ async function initialize({
        backupTool,backupVerifier,accountId,calendarId,deviceId});
     return initializer.initialize({
        backup,approved:true,liveCalendar:live.calendar,
-       liveEvents:live.backup.events
+       liveEvents:eventView.active(live.backup.events)
     });
  });
 }
