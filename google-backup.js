@@ -1,6 +1,6 @@
 // Complete, read-only Google Calendar backup. No event or history writes.
-// A backup is a local JSON export of calendar metadata and all non-deleted
-// events, including recurring masters, with a SHA-256 integrity checksum.
+// Preserves recurring masters and their cancelled-instance exceptions (which
+// Google returns even with showDeleted=false), plus a SHA-256 checksum.
 (function(root){
 'use strict';
 const BASE='https://www.googleapis.com/calendar/v3/calendars/';
@@ -48,8 +48,15 @@ function makeBackup(fetchFn,token,{subtle=globalThis.crypto?.subtle}={}) {
             const data=await get(url.toString());
             if(!Array.isArray(data.items))throw Error('Google returned an incomplete event page');
             for(const event of data.items) {
-                if(!event?.id||event.status==='cancelled'||eventIds.has(event.id))
-                    throw Error('Invalid, cancelled or duplicate event in backup');
+                if(!event?.id)throw Error('Invalid event without an ID in backup');
+                if(eventIds.has(event.id))throw Error('Duplicate event ID in backup');
+                // Google's events.list(singleEvents=false, showDeleted=false)
+                // still includes cancelled exceptions of recurring meetings.
+                // Preserve these tombstones in the backup so the recurrence is
+                // faithfully represented, rather than silently dropping them.
+                if(event.status==='cancelled' &&
+                   !(event.recurringEventId && event.originalStartTime))
+                    throw Error('Unexpected cancelled non-recurring event in backup');
                 eventIds.add(event.id);
                 events.push(event);
             }
