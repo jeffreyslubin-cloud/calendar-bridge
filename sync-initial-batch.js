@@ -62,7 +62,7 @@ function makeBatch({accountId,calendarId,deviceId,planner,journal,
     if(g?.calendar?.id!==calendarId||
        !['owner','writer'].includes(g.calendar.accessRole)||
        !Array.isArray(g.backup?.events)||g.backup.events.length!==g.eventCount||
-       g.backup.calendar?.id!==calendarId)
+       g.backup.calendar?.id && g.backup.calendar.id!==calendarId)
        throw Error('Incomplete Google scan or unsupported recurring destination');
     const current=eventView.active(g.backup.events);
     eventView.noActiveRecurrences(g.backup.events);
