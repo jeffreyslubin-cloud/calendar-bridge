@@ -108,6 +108,7 @@
           <p id="deviceHandoverStatus" class="google-connect-status" role="status" aria-live="polite">No device ownership review performed.</p>
           <label class="check" for="deviceHandoverApprove">
             <input type="checkbox" id="deviceHandoverApprove">
+            <span class="box" aria-hidden="true"></span>
             <span>I confirm this is my intended Google account/calendar and authorize transferring ONLY the existing history writer identity to this browser. Keep all appointments and mappings unchanged.</span>
           </label>
           <button id="deviceHandoverTransferButton" type="button" class="google-connect-button" disabled>Transfer verified history ownership (NO Calendar writes)</button>
@@ -120,6 +121,7 @@
           <progress id="bulkLiveProgress" value="0" max="3" style="width:100%"></progress>
           <label class="check" for="bulkLiveApprove">
             <input type="checkbox" id="bulkLiveApprove">
+            <span class="box" aria-hidden="true"></span>
             <span>I explicitly approve creating up to THREE new appointments listed in the test review on my selected Google calendar. This is a LIVE test.</span>
           </label>
           <button id="bulkLiveApplyButton" type="button" class="google-connect-button" disabled>Run approved fast-import LIVE test (max 3)</button>
@@ -128,6 +130,7 @@
           <p id="bulkRecoveryStatus" class="google-connect-status" role="status" aria-live="polite">No bulk recovery review performed.</p>
           <label class="check" for="bulkRecoveryApprove">
             <input type="checkbox" id="bulkRecoveryApprove">
+            <span class="box" aria-hidden="true"></span>
             <span>I approve checking pending Google event IDs and recording ONLY already-existing, verified appointments in Drive history. No Calendar writes.</span>
           </label>
           <button id="bulkRecoveryApplyButton" type="button" class="google-connect-button" disabled>Reconcile pending bulk creations (GET-only)</button>
