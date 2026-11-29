@@ -85,7 +85,7 @@
             <input type="text" id="googleCalendarId" value="primary" placeholder="Google calendar ID" spellcheck="false">
             <button type="button" id="syncSelectPrimaryCalendarButton" class="google-connect-button">Use my primary Google Calendar</button>
             <p id="syncSelectPrimaryCalendarStatus" class="google-connect-status" role="status" aria-live="polite">Selecting a destination does not import or change appointments. A verified empty-calendar backup and explicit approval are required before the first import.</p>
-            <small>Select the dedicated Work Schedule calendar ID, never primary. This selection is remembered in this browser.</small>
+            <small>For your primary calendar, use the button above to resolve its full ID. This selection is remembered in this browser.</small>
         </div>
         <div class="field" id="syncNow">
           <div class="field-label"><strong>Ongoing Outlook → Google synchronization</strong></div>
@@ -116,13 +116,13 @@
         </div>
         <details class="field" id="syncHistorySetup">
           <summary>First-time sync setup (history only)</summary>
-          <p>Use only for a new empty work calendar. This saves a hidden history record in Google Drive; it does not import appointments.</p>
+          <p>Use only for a destination with no active appointments. This saves a hidden history record in Google Drive; it does not import appointments.</p>
           <label for="syncInitializeBackupFile">Select the verified empty-calendar backup JSON</label>
           <input type="file" id="syncInitializeBackupFile" accept=".json,application/json">
           <label class="check" for="syncInitializeApproval">
             <input type="checkbox" id="syncInitializeApproval">
             <span class="box" aria-hidden="true"></span>
-            <span>I approve initializing sync history for the selected, empty work calendar. No appointments will be imported.</span>
+            <span>I approve initializing sync history for the selected calendar with no active appointments. No appointments will be imported.</span>
           </label>
           <button type="button" id="syncInitializeHistoryButton" class="google-connect-button">Initialize history only</button>
           <p id="syncInitializeStatus" class="google-connect-status" role="status" aria-live="polite">No history has been initialized by this control.</p>
@@ -302,6 +302,7 @@
     <script src="storage-diagnostic.js"></script>
     <script src="storage-diagnostic-ui.js"></script>
     <script src="google-backup.js"></script>
+    <script src="sync-google-event-view.js"></script>
     <script src="google-backup-ui.js"></script>
     <script src="sync-backup-verify.js"></script>
     <script src="sync-backup-verify-ui.js"></script>
