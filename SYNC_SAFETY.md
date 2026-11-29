@@ -2,6 +2,17 @@
 
 Status (current development branch): **explicitly approved, ONE-appointment live import test is wired into Chrome.** Full/batch synchronization, edits, deletes and unattended sync remain disabled. Earlier sections below document historical milestones and may describe previously disconnected prototypes.
 
+## Current release candidate (v1.4.0) — everyday synchronization
+
+- The main popup shows **Sync now** directly beneath the selected dedicated Google work calendar; Chrome local storage remembers that calendar ID. The previously used backup/setup/one-event/migration controls are collapsed under **Advanced setup, migration and recovery tools**.
+- **Review sync now** is read-only: performs a fresh Outlook source export, complete Google Calendar scan/verified in-memory backup, and durable Drive history validation. It reports new, source-rescheduled, unchanged, manually edited, and missing Google appointments separately.
+- The user must explicitly approve each run. At most **25** safe writes are attempted per approval, in a serialized sequence with fresh Google/history checks after each. New events use deterministic IDs and pending-before-POST transactions. Source updates use a **durable update-pending intent** and a single ETag-conditional Google Calendar PATCH, followed by GET and durable history confirmation.
+- Google-side changes to title, location, start or end cause a planner conflict and are **preserved**, not overwritten. Missing Google events are not recreated because their Outlook UIDs remain mapped; a separate advanced flow can record a permanent exclusion only after two independent missing GETs plus calendar access confirmation and explicit approval.
+- **Moving Outlook export windows are not deletion signals.** Historic appointments that move out of the selected 90-day source range are neither deleted nor treated as new.
+- The advanced **Recover interrupted sync** flow performs GET-only event reconciliation and may finalize a matching pending creation/update in Drive history. It cannot resend an event creation or update. Uncertain operations that do not match remain pending for manual review.
+- Drive history loads up to 8 independent immutable snapshots concurrently and caches unchanged files during a session. This reduces initial history-loading time but does **not** eliminate O(history length) metadata checks on each write.
+- **Important limitations:** sync is manually initiated and requires an open Outlook tab and keeping the popup open during writes. There is no background scheduler, Microsoft Graph access while Outlook is closed, automatic conflict resolution, or deletion propagation from Outlook. Multiple simultaneously missing Google events require separate recovery work. The version has passed mocked integration tests, but **routine live updates have not yet been verified against Google Calendar**. Do not merge to main or enable unattended sync until real incremental tests pass.
+
 ## User-approved remaining-appointment import (current development branch)
 
 - A new collapsed popup section **Import remaining appointments — LIVE** accepts the user's original verified zero-event Google calendar backup JSON. It reviews the entire current Outlook scan against the destination calendar and immutable Drive history, then requires explicit approval before any Calendar event POST.
