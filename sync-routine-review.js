@@ -49,7 +49,8 @@ function makeReview({outlookPreview,parseICS,captureGoogle,store,journal,
     const historyOnly=Object.keys(state.history.entries).filter(uid=>!seen.has(uid));
     const active=Object.values(state.history.entries).filter(e=>e.state==='active');
     const excluded=Object.values(state.history.entries).filter(e=>e.state==='excluded');
-    const pending=Object.values(state.history.entries).filter(e=>e.state==='pending');
+    const pending=Object.values(state.history.entries).filter(e=>
+      e.state==='pending'||e.state==='update-pending');
     const accounted=new Set([...active,...excluded,...pending]
       .filter(e=>e.googleId).map(e=>e.googleId));
     const unmapped=google.backup.events.filter(e=>!accounted.has(e.id));
