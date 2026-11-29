@@ -24,16 +24,16 @@ const fake=async(url,opts)=>{
   assert.strictEqual(opts.headers.Authorization,'Bearer token');
   if(opts.method==='POST') {
     posts++;
-    const parts=opts.body.split('\\r\\n\\r\\n');
-    const metadata=JSON.parse(parts[1].split('\\r\\n--')[0]);
-    const payload=JSON.parse(parts[2].split('\\r\\n--')[0]);
+    const parts=opts.body.split('\r\n\r\n');
+    const metadata=JSON.parse(parts[1].split('\r\n--')[0]);
+    const payload=JSON.parse(parts[2].split('\r\n--')[0]);
     const id='history-'+files.length;
     files.push({id,name:metadata.name,data:payload,md5:'md5-'+files.length});
     return response({id});
   }
   if(url.includes('alt=media')) {
     reads++;
-    const id=decodeURIComponent(url.match(/\\/files\\/([^?]+)/)[1]);
+    const id=decodeURIComponent(url.split('/files/')[1].split('?')[0]);
     return response(files.find(f=>f.id===id).data);
   }
   listing++;
