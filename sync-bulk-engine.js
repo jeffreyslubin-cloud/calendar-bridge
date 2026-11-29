@@ -22,8 +22,14 @@ function sourceKey(events){
 }
 function googleKey(events){
  if(!Array.isArray(events))throw Error('Google scan missing');
- return JSON.stringify(events.slice().sort((a,b)=>
-   String(a.id).localeCompare(String(b.id))));
+ // Include contents, not just IDs: changing an existing Google appointment
+ // must invalidate a stale approval before any pending history is written.
+ return JSON.stringify(events.map(e=>({
+   id:e.id,summary:e.summary||'',location:e.location||'',
+   start:e.start,end:e.end,status:e.status||'confirmed',
+   iCalUID:e.iCalUID||'',recurringEventId:e.recurringEventId||'',
+   extendedProperties:e.extendedProperties||null
+ })).sort((a,b)=>String(a.id).localeCompare(String(b.id))));
 }
 function makeEngine({accountId,calendarId,deviceId,store,journal,
  readOutlook,readGoogle,reader,stager,committer,writer,subtle,runExclusive,
