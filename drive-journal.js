@@ -43,24 +43,32 @@ function makeStore(fetchImpl, token, journal, uuid) {
     async function read(accountId, calendarId) {
         if (!accountId || !calendarId) throw Error('Missing account or calendar identity');
         const entries = await listFiles();
-        const snapshots = [];
-        for (const f of entries) {
-            if (!f.id) throw Error('Invalid snapshot file ID');
-            const signature=f.modifiedTime && f.md5Checksum ?
-                [f.modifiedTime,f.md5Checksum,String(f.size||'')].join(':') : null;
-            const prior=snapshotsCache.get(f.id);
-            if(prior && signature && prior.signature!==signature)
-                throw Error('Previously saved history snapshot was modified; recovery required');
-            let data;
-            if(prior && signature && prior.signature===signature) {
-                data=prior.data;
-            } else {
-                data=await (await request(BASE + '/' + encodeURIComponent(f.id) +
-                    '?alt=media')).json();
-                if(signature)snapshotsCache.set(f.id,{signature,data});
+        // Fetch only immutable snapshots absent from cache, with bounded
+        // concurrency. Sequential GETs made reopened 300+ event journals
+        // unusably slow; metadata fingerprints still detect modifications.
+        const snapshots = new Array(entries.length);
+        let cursor = 0;
+        const count = Math.min(8, entries.length);
+        await Promise.all(Array.from({length:count},async()=>{
+            while(cursor<entries.length) {
+                const i=cursor++,f=entries[i];
+                if(!f.id)throw Error('Invalid snapshot file ID');
+                const signature=f.modifiedTime && f.md5Checksum ?
+                    [f.modifiedTime,f.md5Checksum,String(f.size||'')].join(':'):null;
+                const prior=snapshotsCache.get(f.id);
+                if(prior && signature && prior.signature!==signature)
+                    throw Error('Previously saved history snapshot was modified; recovery required');
+                let data;
+                if(prior && signature && prior.signature===signature) {
+                    data=prior.data;
+                } else {
+                    data=await (await request(BASE+'/'+encodeURIComponent(f.id)+
+                        '?alt=media')).json();
+                    if(signature)snapshotsCache.set(f.id,{signature,data});
+                }
+                snapshots[i]={fileId:f.id,data};
             }
-            snapshots.push({fileId:f.id,data});
-        }
+        }));
         return journal.resolve(snapshots, accountId, calendarId);
     }
     async function append(expectedFileId, history, accountId, calendarId) {
