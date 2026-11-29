@@ -10,7 +10,7 @@ async function assess({sourceResponse,calendarBackup,historyState,accountId,cale
         !accountId||!calendarId)throw Error('Incomplete readiness inputs');
     const outlook=parseICS(sourceResponse.ics);
     const blockers=[];
-    if(calendarId==='primary')blockers.push('Choose a separate work calendar; primary is never a sync destination');
+    if(calendarId==='primary')blockers.push('Resolve the primary calendar to its full ID using the selection button');
     if(calendarBackup.calendar?.id!==calendarId)
         blockers.push('Google calendar identity is not what was selected');
     if(!['owner','writer'].includes(calendarBackup.calendar?.accessRole))
