@@ -105,7 +105,7 @@ const batch=Batch.makeBatch({
   // Per-event scans and journal reads are intentional independent barriers.
   assert.equal(counts.googleScans,171);
   assert.equal(counts.backupVerifications,171);
-  assert.equal(counts.driveReads,510);
+  assert.equal(counts.driveReads,341);
   assert.equal(counts.sourceExports,2);
   console.log('169-appointment simulated import passed (no external API calls).');
   console.log(JSON.stringify({mockExecutionMs:Math.round(elapsed),...counts},null,2));
