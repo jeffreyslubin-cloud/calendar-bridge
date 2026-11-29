@@ -1,4 +1,11 @@
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const initializationUI=fs.readFileSync(path.join(__dirname,'..','sync-first-run-ui.js'),'utf8');
+assert.match(initializationUI,/verified\.activeEventCount\s*!==\s*0/,
+ 'The actual Chrome popup must use active appointments, not total backup records');
+assert.doesNotMatch(initializationUI,/verified\.eventCount\s*!==\s*0/,
+ 'The popup must not reject retained cancelled recurring occurrences');
 const EventView=require('../sync-google-event-view.js');
 const Verify=require('../sync-backup-verify.js');
 const Initializer=require('../sync-first-run.js');
