@@ -36,7 +36,10 @@ function validateHistory(history, calendarId) {
         if (!uid || !entry || !['active', 'excluded', 'pending', 'update-pending'].includes(entry.state) ||
             (entry.state === 'pending' && (!entry.googleId || !entry.requested ||
                 !entry.requested.start || !entry.requested.end || !entry.requested.summary)) ||
-            (entry.state === 'update-pending' && (!entry.googleId || !entry.requested || !entry.before ||\n                !entry.requested.start || !entry.requested.end ||\n                !entry.before.start || !entry.before.end)) ||\n            (entry.state === 'active' && (!entry.googleId || !entry.lastSynced))) {
+            (entry.state === 'update-pending' && (!entry.googleId || !entry.requested || !entry.before ||
+                !entry.requested.start || !entry.requested.end ||
+                !entry.before.start || !entry.before.end)) ||
+            (entry.state === 'active' && (!entry.googleId || !entry.lastSynced))) {
             throw Error('Invalid history entry; refusing to plan writes');
         }
     }
