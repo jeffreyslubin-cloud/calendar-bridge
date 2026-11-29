@@ -143,6 +143,10 @@
           </label>
           <button id="syncBatchStartButton" type="button" class="google-connect-button" disabled>Import remaining appointments (LIVE)</button>
         </details>
+        <div class="field">
+          <button id="syncRoutineReviewButton" type="button" class="google-connect-button">Check ongoing synchronization (no changes)</button>
+          <p id="syncRoutineStatus" class="google-connect-status" role="status" aria-live="polite">See newly scheduled Outlook appointments, edits, and manual Google changes without altering either calendar.</p>
+        </div>
         <section id="previewResult" class="preview-result" hidden aria-live="polite"></section>
         <div class="field">
             <label for="timezone">Timezone</label>
@@ -257,5 +261,7 @@
     <script src="sync-live-one-ui.js"></script>
     <script src="sync-initial-batch.js"></script>
     <script src="sync-initial-batch-ui.js"></script>
+    <script src="sync-routine-review.js"></script>
+    <script src="sync-routine-review-ui.js"></script>
 </body>
 </html>
