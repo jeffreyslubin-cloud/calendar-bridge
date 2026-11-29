@@ -27,59 +27,10 @@
         </details>
       </section>
       <div class="form-scroll">
-        <div class="field">
-            <span class="field-label">Destination</span>
-
-            <label class="radio">
-                <input type="radio" name="destination" value="download" checked>
-                <span class="dot" aria-hidden="true"></span>
-                <span class="radio-text">
-                    <strong>Download a file</strong>
-                    <em>An .ics you import by hand. Does not update afterwards.</em>
-                </span>
-            </label>
-
-            <label class="radio">
-                <input type="radio" name="destination" value="publish">
-                <span class="dot" aria-hidden="true"></span>
-                <span class="radio-text">
-                    <strong>Publish to a URL</strong>
-                    <em>A feed your calendar app subscribes to. Refreshes itself.</em>
-                </span>
-            </label>
-
-            <div id="publishConfig" hidden>
-                <div class="field">
-                    <div class="label-row">
-                        <label for="publishUrl">Destination URL</label>
-                        <a class="help" target="_blank" rel="noopener"
-                           href="https://visiomultimedia.com/en/blog/sync-outlook-work-calendar-on-iphone-google-calendar/#how-to-publish-the-ics-to-a-private-url"
-                           title="How to set up a destination"
-                           aria-label="How to set up a destination">?</a>
-                    </div>
-                    <input type="text" id="publishUrl" placeholder="https://example.com/work.ics" spellcheck="false">
-                </div>
-                <div class="field">
-                    <label for="publishHeader">Auth token <span class="optional">(optional)</span></label>
-                    <input type="text" id="publishHeader" placeholder="Token, or a full Name: value header" spellcheck="false">
-                </div>
-            </div>
+        <div class="field" id="syncMainHeading">
+          <div class="field-label"><strong>Outlook → Google Calendar</strong></div>
+          <p>Choose your destination, review the proposed changes, then approve the sync. Existing Google edits and deletions are protected.</p>
         </div>
-
-        <div class="field">
-            <label for="calendarName">Calendar name</label>
-            <input type="text" id="calendarName" placeholder="Auto-detected from Outlook" maxlength="100">
-        </div>
-        <div class="field">
-            <label for="exportDays">Export range</label>
-            <select id="exportDays">
-                <option value="28">28 days ahead (quick test)</option>
-                <option value="90" selected>90 days ahead</option>
-                <option value="180">180 days ahead</option>
-            </select>
-            <small>Includes the previous 7 days as well. Larger exports may take longer.</small>
-        </div>
-
         <div class="field">
             <label for="googleCalendarId">Google Calendar destination</label>
             <input type="text" id="googleCalendarId" value="primary" placeholder="Google calendar ID" spellcheck="false">
@@ -101,6 +52,74 @@
           <button id="syncNowApplyButton" type="button" class="google-connect-button" disabled>Sync reviewed safe changes (LIVE)</button>
         </div>
 
+
+        <details class="field" id="syncSourceOptions">
+          <summary>Outlook scan settings</summary>
+          <div class="field">
+            <label for="calendarName">Calendar name</label>
+            <input type="text" id="calendarName" placeholder="Auto-detected from Outlook" maxlength="100">
+          </div>
+          <div class="field">
+            <label for="exportDays">Export range</label>
+            <select id="exportDays">
+              <option value="28">28 days ahead (quick test)</option>
+              <option value="90" selected>90 days ahead</option>
+              <option value="180">180 days ahead</option>
+            </select>
+            <small>Includes the previous 7 days. Larger exports may take longer.</small>
+          </div>
+        <div class="field">
+            <label for="timezone">Timezone</label>
+            <!-- Values are real IANA zones: a bare "UTC+1" is ambiguous with
+                 respect to DST. Labels get the current offset appended by popup.js. -->
+            <select id="timezone">
+                <option value="Etc/GMT+12">Etc/GMT+12</option>
+                <option value="Etc/GMT+11">Etc/GMT+11</option>
+                <option value="Pacific/Honolulu">Pacific/Honolulu</option>
+                <option value="America/Anchorage">America/Anchorage</option>
+                <option value="America/Los_Angeles">America/Los_Angeles</option>
+                <option value="America/Denver">America/Denver</option>
+                <option value="America/Chicago">America/Chicago</option>
+                <option value="America/New_York">America/New_York</option>
+                <option value="America/Halifax">America/Halifax</option>
+                <option value="America/Argentina/Buenos_Aires">America/Argentina/Buenos_Aires</option>
+                <option value="Etc/GMT+2">Etc/GMT+2</option>
+                <option value="Atlantic/Azores">Atlantic/Azores</option>
+                <option value="Europe/London" selected>Europe/London</option>
+                <option value="Europe/Rome">Europe/Rome</option>
+                <option value="Europe/Helsinki">Europe/Helsinki</option>
+                <option value="Europe/Moscow">Europe/Moscow</option>
+                <option value="Asia/Dubai">Asia/Dubai</option>
+                <option value="Asia/Karachi">Asia/Karachi</option>
+                <option value="Asia/Dhaka">Asia/Dhaka</option>
+                <option value="Asia/Bangkok">Asia/Bangkok</option>
+                <option value="Asia/Singapore">Asia/Singapore</option>
+                <option value="Asia/Tokyo">Asia/Tokyo</option>
+                <option value="Australia/Sydney">Australia/Sydney</option>
+                <option value="Pacific/Noumea">Pacific/Noumea</option>
+                <option value="Pacific/Auckland">Pacific/Auckland</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <span class="field-label">Event options</span>
+            <label class="check">
+                <input type="checkbox" id="includeDeclined">
+                <span class="box" aria-hidden="true"></span>
+                <span>Include declined</span>
+            </label>
+            <label class="check">
+                <input type="checkbox" id="includeOOO">
+                <span class="box" aria-hidden="true"></span>
+                <span>Include out-of-office</span>
+            </label>
+        </div>
+
+
+        </details>
+        <details class="field" id="syncMaintenance">
+          <summary>Advanced tools, diagnostics and legacy exports</summary>
+          <p>Only use these for troubleshooting, recovery, testing or exporting an .ics file. Regular synchronization uses the review and approval controls above.</p>
         <details class="field" id="deviceHandover">
           <summary>Repair sync ownership after reinstall — advanced</summary>
           <p>Only use after reinstalling Calendar Bridge. This inspects the existing Drive history and a checksum-verified Google Calendar backup. No appointments will be created, edited, or deleted. A separate explicit approval is needed to assign the current browser as history writer.</p>
@@ -248,54 +267,52 @@
             <button id="syncRecoveryRunButton" type="button" class="google-connect-button" disabled>Reconcile ONE pending event (GET-only)</button>
           </details>
         </details>
+
+          <details class="field" id="legacyExportMethods">
+            <summary>Legacy file and URL export options</summary>
+        <div class="field">
+            <span class="field-label">Destination</span>
+
+            <label class="radio">
+                <input type="radio" name="destination" value="download" checked>
+                <span class="dot" aria-hidden="true"></span>
+                <span class="radio-text">
+                    <strong>Download a file</strong>
+                    <em>An .ics you import by hand. Does not update afterwards.</em>
+                </span>
+            </label>
+
+            <label class="radio">
+                <input type="radio" name="destination" value="publish">
+                <span class="dot" aria-hidden="true"></span>
+                <span class="radio-text">
+                    <strong>Publish to a URL</strong>
+                    <em>A feed your calendar app subscribes to. Refreshes itself.</em>
+                </span>
+            </label>
+
+            <div id="publishConfig" hidden>
+                <div class="field">
+                    <div class="label-row">
+                        <label for="publishUrl">Destination URL</label>
+                        <a class="help" target="_blank" rel="noopener"
+                           href="https://visiomultimedia.com/en/blog/sync-outlook-work-calendar-on-iphone-google-calendar/#how-to-publish-the-ics-to-a-private-url"
+                           title="How to set up a destination"
+                           aria-label="How to set up a destination">?</a>
+                    </div>
+                    <input type="text" id="publishUrl" placeholder="https://example.com/work.ics" spellcheck="false">
+                </div>
+                <div class="field">
+                    <label for="publishHeader">Auth token <span class="optional">(optional)</span></label>
+                    <input type="text" id="publishHeader" placeholder="Token, or a full Name: value header" spellcheck="false">
+                </div>
+            </div>
+        </div>
+
+
+          </details>
+        </details>
         <section id="previewResult" class="preview-result" hidden aria-live="polite"></section>
-        <div class="field">
-            <label for="timezone">Timezone</label>
-            <!-- Values are real IANA zones: a bare "UTC+1" is ambiguous with
-                 respect to DST. Labels get the current offset appended by popup.js. -->
-            <select id="timezone">
-                <option value="Etc/GMT+12">Etc/GMT+12</option>
-                <option value="Etc/GMT+11">Etc/GMT+11</option>
-                <option value="Pacific/Honolulu">Pacific/Honolulu</option>
-                <option value="America/Anchorage">America/Anchorage</option>
-                <option value="America/Los_Angeles">America/Los_Angeles</option>
-                <option value="America/Denver">America/Denver</option>
-                <option value="America/Chicago">America/Chicago</option>
-                <option value="America/New_York">America/New_York</option>
-                <option value="America/Halifax">America/Halifax</option>
-                <option value="America/Argentina/Buenos_Aires">America/Argentina/Buenos_Aires</option>
-                <option value="Etc/GMT+2">Etc/GMT+2</option>
-                <option value="Atlantic/Azores">Atlantic/Azores</option>
-                <option value="Europe/London" selected>Europe/London</option>
-                <option value="Europe/Rome">Europe/Rome</option>
-                <option value="Europe/Helsinki">Europe/Helsinki</option>
-                <option value="Europe/Moscow">Europe/Moscow</option>
-                <option value="Asia/Dubai">Asia/Dubai</option>
-                <option value="Asia/Karachi">Asia/Karachi</option>
-                <option value="Asia/Dhaka">Asia/Dhaka</option>
-                <option value="Asia/Bangkok">Asia/Bangkok</option>
-                <option value="Asia/Singapore">Asia/Singapore</option>
-                <option value="Asia/Tokyo">Asia/Tokyo</option>
-                <option value="Australia/Sydney">Australia/Sydney</option>
-                <option value="Pacific/Noumea">Pacific/Noumea</option>
-                <option value="Pacific/Auckland">Pacific/Auckland</option>
-            </select>
-        </div>
-
-        <div class="field">
-            <span class="field-label">Event options</span>
-            <label class="check">
-                <input type="checkbox" id="includeDeclined">
-                <span class="box" aria-hidden="true"></span>
-                <span>Include declined</span>
-            </label>
-            <label class="check">
-                <input type="checkbox" id="includeOOO">
-                <span class="box" aria-hidden="true"></span>
-                <span>Include out-of-office</span>
-            </label>
-        </div>
-
       </div>
 
       <div class="action-bar">
@@ -305,8 +322,8 @@
           <p id="statusText" class="status" hidden></p>
           <p id="errorText" class="error" hidden></p>
           <button id="downloadDiagnostics" type="button" hidden>Download omitted-event diagnostics (local JSON)</button>
-          <button id="runButton" class="primary">Export calendar</button>
-          <button id="googlePreviewButton" type="button" class="google-connect-button">Preview Google sync (no changes)</button>
+          <button id="runButton" class="primary">Export .ics / publish (legacy)</button>
+          <button id="googlePreviewButton" type="button" class="google-connect-button">Legacy Google preview (read-only)</button>
       </div>
     </main>
 
