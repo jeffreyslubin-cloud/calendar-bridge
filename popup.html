@@ -183,6 +183,19 @@
           </label>
           <button id="syncDeletionRecordButton" type="button" class="google-connect-button" disabled>Record ONE verified Google deletion</button>
         </details>
+        <div class="field" id="syncNow">
+          <div class="field-label"><strong>Ongoing Outlook → Google synchronization</strong></div>
+          <p>Find new and rescheduled Outlook appointments. Protect Google-side corrections and deletions. Nothing changes until you approve.</p>
+          <button id="syncNowReviewButton" type="button" class="google-connect-button">Review sync now (no changes)</button>
+          <p id="syncNowStatus" class="google-connect-status" role="status" aria-live="polite">No sync review performed yet.</p>
+          <progress id="syncNowProgress" value="0" max="25" style="width:100%"></progress>
+          <label class="check" for="syncNowApprove">
+            <input type="checkbox" id="syncNowApprove">
+            <span class="box" aria-hidden="true"></span>
+            <span>I approve ONLY the safe new and Outlook-changed appointments identified above. Preserve Google-side edits and deletions; never delete Google events.</span>
+          </label>
+          <button id="syncNowApplyButton" type="button" class="google-connect-button" disabled>Sync reviewed safe changes (LIVE)</button>
+        </div>
         <section id="previewResult" class="preview-result" hidden aria-live="polite"></section>
         <div class="field">
             <label for="timezone">Timezone</label>
@@ -308,5 +321,7 @@
     <script src="sync-routine-update-ui.js"></script>
     <script src="sync-confirm-google-deletion.js"></script>
     <script src="sync-confirm-google-deletion-ui.js"></script>
+    <script src="sync-routine-sync.js"></script>
+    <script src="sync-routine-sync-ui.js"></script>
 </body>
 </html>
