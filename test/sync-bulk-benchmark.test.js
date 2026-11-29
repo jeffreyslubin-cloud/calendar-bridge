@@ -67,7 +67,7 @@ function scenario(n,{groupSize=10,latency={scan:150,driveRead:120,driveAppend:30
    });
    return {state:'reported-success',results};
  }};
- const engine=Engine.makeEngine({accountId,calendarId,deviceId,store,journal,
+ const engine=Engine.makeEngine({accountId,calendarId,deviceId,store,journal:Journal,
    reader,stager,committer,writer,subtle:webcrypto.subtle,runExclusive:lock.run,
    readOutlook:async()=>{spend('outlook',0);return {complete:true,events:clone(source)};},
    readGoogle:async()=>{spend('googleScan',latency.scan);
