@@ -30,9 +30,20 @@ function makeTransaction({store,planner,journal,safety,recovery,intent,reader,wr
     }
     async function append(oldState,updated) {
         const saved=await store.append(oldState.head.fileId,updated,accountId,calendarId);
-        const confirmed=await load();
-        if(!saved?.fileId||confirmed.head.fileId!==saved.fileId)
+        // The Drive store has already reread and resolved the complete chain
+        // after POST. Reuse that authoritative result if supplied, otherwise
+        // retain the independent-load fallback for older/test store adapters.
+        const confirmed=saved?.verifiedState||await load();
+        if(confirmed?.state!=='loaded'||!confirmed.head?.fileId||
+            !confirmed.history||!saved?.fileId||
+            confirmed.head.fileId!==saved.fileId)
             throw Error('History append not durably verified');
+        journal.validHistory(confirmed.history);
+        planner.validateHistory(confirmed.history,calendarId);
+        if(confirmed.history.accountId!==accountId||
+            confirmed.history.calendarId!==calendarId||
+            confirmed.history.writerDeviceId!==deviceId)
+            throw Error('Post-append history account/calendar/device mismatch');
         return confirmed;
     }
     async function inspectById(id,source) {
