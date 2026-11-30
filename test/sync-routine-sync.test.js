@@ -67,6 +67,9 @@ function rig(){
  });
  return {make,get adds(){return adds},get updates(){return updates},
    get history(){return history},get google(){return google},
+   commitGroup(e){adds++;google.push(googleEvent(e,'id-'+e.uid));
+     history.entries[e.uid]={state:'active',googleId:'id-'+e.uid,
+       lastSynced:baseline(e)};version++;},
    changeHistory(){version++;},markPending(){
       history.entries.deleted.state='pending';
       history.entries.deleted.requested=baseline(base[3]);
@@ -187,6 +190,44 @@ function rig(){
  assert.equal(ambiguousReview.updateCount,1);
  assert.equal(ambiguousRig.adds,0);
  console.log('✓ multiple Google matches identified without creating duplicate events');
+ // Routine sync groups reviewed additions and still updates existing events
+ // through their original independent PATCH transaction.
+ const groupedRig=rig();let groupCalls=0;
+ const groupedSync=groupedRig.make({groupCreate:async({events,approvedNew,onProgress})=>{
+   groupCalls++;
+   assert.equal(approvedNew.length,1);
+   assert.equal(approvedNew[0].uid,'new');
+   assert.equal(events.filter(e=>e.uid==='new').length,1);
+   // The production adapter does staged/verified grouped Google commits;
+   // this test double simulates its confirmed history and Google state.
+   const candidate=events.find(e=>e.uid==='new');
+   groupedRig.commitGroup(candidate);
+   onProgress?.({created:1});
+   return {state:'complete',created:1};
+ }});
+ const groupedReview=await groupedSync.inspect();
+ assert.equal(groupedReview.newProposed.length,1);
+ const groupedResult=await groupedSync.run({review:groupedReview,approved:true});
+ assert.equal(groupedResult.state,'complete');
+ assert.equal(groupedResult.added,1);
+ assert.equal(groupedResult.updated,1);
+ assert.equal(groupCalls,1);
+ assert.equal(groupedRig.adds,1);
+ assert.equal(groupedRig.updates,1);
+ const groupedRecheck=await groupedSync.inspect();
+ assert.equal(groupedRecheck.newCount,0);
+ assert.equal(groupedRecheck.updateCount,0);
+ console.log('✓ routine sync routes reviewed new events to grouped commit, updates remain isolated');
+ const failedGroup=rig(),failSync=failedGroup.make({
+   groupCreate:async()=>({state:'halted',created:0,reason:'uncertain batch'})
+ });
+ const failReview=await failSync.inspect();
+ const failResult=await failSync.run({review:failReview,approved:true});
+ assert.equal(failResult.state,'halted');
+ assert.match(failResult.reason,/uncertain batch/);
+ assert.equal(failedGroup.adds,0);
+ assert.equal(failedGroup.updates,0);
+ console.log('✓ incomplete grouped verification stops before unrelated updates');
  const stale=rig(),sr=await stale.make().inspect();
  stale.changeHistory();
  await assert.rejects(stale.make().run({review:sr,approved:true}),/History changed/);
