@@ -100,6 +100,85 @@ async function makeService(t,acct,calendarId){
       deviceId,writeGate:window.CalendarBridgeWriteGate,
       authorization,runExclusive:(a,c,fn)=>lock.runExclusive(a,c,fn)
     });
+  async function groupCreate({events,approvedNew,onProgress}){
+    // Ordinary review already authenticated and fingerprinted the complete
+    // Outlook export; no second ~24-second Outlook navigation is necessary.
+    const scoped=window.CalendarBridgeBulkLock.makeScope({
+      accountId:acct,calendarId,
+      runExclusive:(a,c,fn)=>lock.runExclusive(a,c,fn)
+    });
+    const stager=window.CalendarBridgeBulkIntent.makeStager({
+      accountId:acct,calendarId,deviceId,store,journal,
+      planner:window.CalendarBridgeSync,subtle:crypto.subtle,
+      runExclusive:scoped.within
+    });
+    const committer=window.CalendarBridgeBulkCommit.makeCommitter({
+      accountId:acct,calendarId,deviceId,store,journal,
+      planner:window.CalendarBridgeSync,reader,subtle:crypto.subtle,
+      runExclusive:scoped.within
+    });
+    const groupWriter=profiler.wrap(
+      window.CalendarBridgeBulkInsert.makeWriter(fetch,t,calendarId,
+        ()=>crypto.randomUUID()),'insertGroup','calendar-create');
+    async function readGoogle(){
+      const g=await timed('google',()=>backup.capture(calendarId));
+      if(g?.calendar?.id!==calendarId||
+        !['owner','writer'].includes(g.calendar.accessRole)||
+        g.backup?.calendar?.id!==calendarId||
+        !Array.isArray(g.backup.events)||
+        g.eventCount!==g.backup.events.length||
+        g.backup.checksum?.value!==g.sha256)
+        throw Error('Incomplete bulk destination scan');
+      await verifiedBackup.verify(g.backup);
+      window.CalendarBridgeGoogleEventView.noActiveRecurrences(
+        g.backup.events);
+      return {complete:true,calendarId,
+        accessRole:g.calendar.accessRole,
+        events:window.CalendarBridgeGoogleEventView.active(g.backup.events)};
+    }
+    async function authorizeGroup({events:sourceEvents,googleEvents}){
+      const g=await timed('google',()=>backup.capture(calendarId));
+      if(g?.calendar?.id!==calendarId||
+        g.backup?.calendar?.id!==calendarId||
+        !Array.isArray(g.backup.events)||
+        g.eventCount!==g.backup.events.length||
+        g.backup.checksum?.value!==g.sha256)
+        throw Error('Incomplete authorization backup');
+      await verifiedBackup.verify(g.backup);
+      const active=window.CalendarBridgeGoogleEventView.active(
+        g.backup.events);
+      if(window.CalendarBridgeBulkEngine.googleKey(active)!==
+        window.CalendarBridgeBulkEngine.googleKey(googleEvents))
+        throw Error('Google changes detected since grouped scan');
+      const permit={schema:1,userApproved:true,accountId:acct,calendarId,
+        calendarName:g.calendar.summary,
+        destination:{id:calendarId,summary:g.calendar.summary,
+          accessRole:g.calendar.accessRole},
+        backup:{verified:true,accountId:acct,calendarId,
+          backupId:'sync-sha256:'+g.sha256,checksum:g.sha256,
+          eventCount:g.eventCount},
+        scan:{completeOutlook:true,completeGoogle:true,
+          outlookCount:sourceEvents.length,googleCount:active.length}};
+      window.CalendarBridgeWriteGate.assertAuthorized(
+        permit,acct,calendarId);
+    }
+    const engine=window.CalendarBridgeBulkEngine.makeEngine({
+      accountId:acct,calendarId,deviceId,store,journal,
+      readOutlook:async()=>({complete:true,events}),
+      readGoogle,reader,stager,committer,writer:groupWriter,
+      subtle:crypto.subtle,runExclusive:scoped.run,authorizeGroup
+    });
+    const fresh=await engine.inspect();
+    const ordered=list=>JSON.stringify(list.slice().sort(
+      (a,b)=>a.uid.localeCompare(b.uid)));
+    if(!fresh.ready||fresh.newCount!==approvedNew.length||
+       !Array.isArray(fresh.proposed)||
+       ordered(fresh.proposed)!==ordered(approvedNew))
+      throw Error('Grouped additions differ from the exact approved review');
+    return engine.run({review:fresh,approved:true,
+      groupSize:10,maxGroups:Math.ceil(approvedNew.length/10),
+      onProgress});
+  }
   const sync=window.CalendarBridgeRoutineSync.makeSync({
     accountId:acct,calendarId,deviceId,
     outlookPreview:()=>timed('outlook',outlookPreview),
@@ -107,7 +186,7 @@ async function makeService(t,acct,calendarId){
     captureGoogle:id=>timed('google',()=>backup.capture(id)),
     store,journal,planner:window.CalendarBridgeSync,
     backupTool:verifiedBackup,writeGate:window.CalendarBridgeWriteGate,
-    createTransaction,updateTransaction
+    createTransaction,updateTransaction,groupCreate
   });
   return {sync,profiler};
 }
