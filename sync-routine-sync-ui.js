@@ -127,21 +127,22 @@ reviewButton.addEventListener('click',async()=>{
     const conflicts=(result.collisionGroups||[]).map(group=>
       group.appointments.map(e=>e.summary+' ('+e.start+')').join(' / '));
     const collisionWarning=conflicts.length?
-      ' WARNING: '+result.collisionCount+' conflicting Outlook appointment(s) '+
-      'share '+conflicts.length+' event ID(s). EXCLUDED from sync: '+
-      conflicts.join('; ')+'. Only unambiguous changes can be approved.':'';
+      'ATTENTION: '+result.collisionCount+' Outlook appointments have conflicting IDs and '+
+      'will NOT be synced: '+conflicts.join('; ')+'. '+
+      'Only the other, unambiguous changes can be approved. ':'';
     const duplicateInfo=result.exactDuplicates?
       ' '+result.exactDuplicates+' exact duplicate Outlook record(s) collapsed.':'';
     progress.max=Math.max(1,Math.min(total,25));
-    status.textContent='Sync review for '+result.calendarName+': '+
+    status.textContent=collisionWarning+'Sync review for '+result.calendarName+': '+
       result.newCount+' NEW, '+result.updateCount+' rescheduled, '+
       result.unchanged+' unchanged; '+result.googleEditsPreserved+
       ' manual Google edits protected; '+result.deletedInGooglePreserved+
       ' missing Google events preserved. '+
       result.historyOutsideWindow+' mapped events outside Outlook export window.'+
       (total?' Approve to apply up to 25 safe changes.':
-        ' Already synchronized; no changes required.')+
-      ' No events changed during review.'+collisionWarning+duplicateInfo+
+        (conflicts.length?' No unambiguous changes need syncing.':
+         ' Already synchronized; no changes required.'))+
+      ' No events changed during review.'+duplicateInfo+
       ' '+profiler.format();
     applyButton.disabled=total===0;
     if(approvalRow)approvalRow.hidden=total===0;
