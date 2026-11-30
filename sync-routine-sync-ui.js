@@ -179,7 +179,10 @@ applyButton.addEventListener('click',async()=>{
     });
     if(result.state==='complete')
       status.textContent='Sync complete: '+result.added+' new and '+
-        result.updated+' updated. '+result.skippedGoogleEdits+
+        result.updated+' updated. '+
+        (approvedReview.collisionCount?
+          approvedReview.collisionCount+' ID-conflicting Outlook appointments were EXCLUDED. ':'')+
+        result.skippedGoogleEdits+
         ' Google edits preserved, '+result.preservedGoogleDeletions+
         ' deleted/missing Google events untouched. '+
         profiler.format();
