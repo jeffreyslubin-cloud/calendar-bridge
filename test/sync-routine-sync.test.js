@@ -146,6 +146,47 @@ function rig(){
  assert.equal(collisionRig.adds,1);
  assert.equal(collisionRig.updates,1);
  console.log('✓ colliding Outlook IDs quarantined while unrelated new/rescheduled events sync');
+ // A uniquely matching but unmapped Google item requires adoption, not
+ // insertion. It must not prevent an unrelated reviewed Outlook update.
+ const adoptionRig=rig();
+ const preexisting=[...adoptionRig.google,
+   googleEvent(base[4],'manually-imported-new')];
+ const adoptionSync=adoptionRig.make({captureGoogle:async()=>({
+   calendar:{id:'work',summary:'Work',accessRole:'owner'},
+   eventCount:preexisting.length,sha256:'f'.repeat(64),
+   backup:{calendar:{id:'work'},events:copy(preexisting),
+     checksum:{value:'f'.repeat(64)}}})});
+ const adoptionReview=await adoptionSync.inspect();
+ assert.equal(adoptionReview.blockedCount,1);
+ assert.equal(adoptionReview.blockedIdentities[0].uid,'new');
+ assert.equal(adoptionReview.blockedIdentities[0].type,'adoption-required');
+ assert.equal(adoptionReview.newCount,0);
+ assert.equal(adoptionReview.updateCount,1);
+ // Use the same read-only Google fixture but allow the mock transaction to
+ // update the existing mapped event (the fixture represents an external item).
+ const adoptionDone=await adoptionSync.run({review:adoptionReview,approved:true});
+ assert.equal(adoptionDone.state,'complete');
+ assert.equal(adoptionDone.added,0);
+ assert.equal(adoptionDone.updated,1);
+ assert.equal(adoptionRig.adds,0);
+ assert.equal(adoptionRig.history.entries.new,undefined);
+ console.log('✓ unapproved Google adoption quarantined; unrelated verified reschedule updates');
+
+ const ambiguousRig=rig();
+ const twoMatches=[...ambiguousRig.google,
+   googleEvent(base[4],'candidate-a'),googleEvent(base[4],'candidate-b')];
+ const ambiguousSync=ambiguousRig.make({captureGoogle:async()=>({
+   calendar:{id:'work',summary:'Work',accessRole:'owner'},
+   eventCount:twoMatches.length,sha256:'f'.repeat(64),
+   backup:{calendar:{id:'work'},events:copy(twoMatches),
+     checksum:{value:'f'.repeat(64)}}})});
+ const ambiguousReview=await ambiguousSync.inspect();
+ assert.equal(ambiguousReview.blockedCount,1);
+ assert.equal(ambiguousReview.blockedIdentities[0].type,'ambiguous');
+ assert.equal(ambiguousReview.newCount,0);
+ assert.equal(ambiguousReview.updateCount,1);
+ assert.equal(ambiguousRig.adds,0);
+ console.log('✓ multiple Google matches identified without creating duplicate events');
  const stale=rig(),sr=await stale.make().inspect();
  stale.changeHistory();
  await assert.rejects(stale.make().run({review:sr,approved:true}),/History changed/);
