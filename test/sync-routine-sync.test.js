@@ -72,6 +72,19 @@ function rig(){
       history.entries.deleted.requested=baseline(base[3]);
    }};
 }
+// Duplicate Outlook DOM records must not block a valid sync.
+{
+ const duplicate=[base[0],{...base[0]},base[1]];
+ const normalized=Sync.normalizeSource(duplicate);
+ assert.strictEqual(normalized.length,2);
+ assert.strictEqual(normalized[0].uid,'same');
+ assert.strictEqual(Sync.canonical(duplicate),Sync.canonical(normalized));
+ const collision=[base[0],{...base[0],start:'2026-12-08T12:00:00.000Z'}];
+ assert.throws(()=>Sync.normalizeSource(collision),e=>
+   /same event ID to two DIFFERENT/.test(e.message)&&
+   e.message.includes('2026-12-01')&&e.message.includes('2026-12-08'));
+ console.log('✓ exact duplicate Outlook records de-duplicated; distinct collisions diagnosed safely');
+}
 (async()=>{
  const h=rig(),sync=h.make(),review=await sync.inspect();
  assert.strictEqual(review.newCount,1);
