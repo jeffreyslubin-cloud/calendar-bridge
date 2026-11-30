@@ -11,31 +11,49 @@ const shape=typeof module!=='undefined'&&module.exports?
 function sourceFields(e){
  return [e.uid,e.summary,e.location||'',e.start,e.end];
 }
-// Outlook sometimes renders the same appointment twice (e.g. overlapping
-// DOM selectors or week transitions). Only an exact duplicate can be dropped.
-// Two distinct appointments sharing one UID must never be silently assigned
-// new identities: that could orphan a historical Google mapping.
-function normalizeSource(events){
+function canonical(events){
  if(!Array.isArray(events)||!events.length)
    throw Error('Empty Outlook source scan');
- const first=new Map(),clean=[];
+ return JSON.stringify(events.map(e=>{
+   shape.kind(e);return sourceFields(e);
+ }).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+}
+// Quarantine every occurrence of an ambiguous UID. An identity shared by
+// different appointments is NOT safe to add, update, or match to history.
+// Exact repeats of one Outlook DOM record are safe to collapse.
+function partitionSource(events){
+ if(!Array.isArray(events)||!events.length)
+   throw Error('Empty Outlook source scan');
+ const groups=new Map();
  for(const e of events){
    shape.kind(e);
-   const fields=sourceFields(e),prior=first.get(e.uid);
-   if(!prior){first.set(e.uid,fields);clean.push(e);continue;}
-   if(JSON.stringify(prior)===JSON.stringify(fields))continue;
-   const from=clean.find(x=>x.uid===e.uid);
-   const describe=x=>String(x.summary||'(untitled)').slice(0,80)+
-     ' ['+x.start+' — '+x.end+']';
+   if(!groups.has(e.uid))groups.set(e.uid,[]);
+   groups.get(e.uid).push(e);
+ }
+ const safe=[],collisions=[];
+ let exactDuplicates=0;
+ for(const items of groups.values()){
+   const unique=new Map(items.map(e=>[JSON.stringify(sourceFields(e)),e]));
+   exactDuplicates+=items.length-unique.size;
+   if(unique.size===1){safe.push(unique.values().next().value);continue;}
+   const descriptions=[...unique.values()].map(e=>({
+     summary:e.summary,start:e.start,end:e.end
+   }));
+   collisions.push({uid:items[0].uid,appointments:descriptions});
+ }
+ return {events:safe,collisions,exactDuplicates,
+   sourceDigest:canonical(events)};
+}
+function normalizeSource(events){
+ const parsed=partitionSource(events);
+ if(parsed.collisions.length){
+   const d=parsed.collisions[0].appointments;
    throw Error('Outlook assigned the same event ID to two DIFFERENT '+
-     'appointments: '+describe(from)+' and '+describe(e)+
+     'appointments: '+d.map(e=>e.summary+' ['+e.start+
+     ' — '+e.end+']').join(' and ')+
      '. Sync stopped to protect existing Google mappings');
  }
- return clean;
-}
-function canonical(events){
- return JSON.stringify(normalizeSource(events).map(sourceFields)
-   .sort((a,b)=>a[0].localeCompare(b[0])));
+ return parsed.events;
 }
 function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
  captureGoogle,store,journal,planner,backupTool,writeGate,
@@ -54,7 +72,7 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
    const e=parseICS(r.ics);
    if(!Array.isArray(e)||e.length!==r.eventCount)
       throw Error('Outlook count mismatch');
-   return normalizeSource(e);
+   return partitionSource(e);
  }
  async function destination(){
    const g=await captureGoogle(calendarId);
@@ -119,11 +137,14 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
    return permit;
  }
  async function inspect(){
-   const events=await source(),g=await destination(),s=await history();
+   const scan=await source(),events=scan.events;
+   const g=await destination(),s=await history();
    const plan=classify(events,g,s);
    const current=new Set(events.map(e=>e.uid));
    return {calendarName:g.calendar.summary,
-     headId:s.head.fileId,sourceDigest:canonical(events),
+     headId:s.head.fileId,sourceDigest:scan.sourceDigest,
+     collisionCount:scan.collisions.reduce((n,c)=>n+c.appointments.length,0),
+     collisionGroups:scan.collisions,exactDuplicates:scan.exactDuplicates,
      scannedOutlook:events.length,scannedGoogle:g.eventCount,
      newCount:plan.counts.add,updateCount:plan.counts.updateCandidate,
      unchanged:plan.counts.unchanged,
@@ -142,8 +163,8 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
    running=true;
    let added=0,updated=0;
    try{
-     const events=await source();
-     if(canonical(events)!==review.sourceDigest)
+     const scan=await source(),events=scan.events;
+     if(scan.sourceDigest!==review.sourceDigest)
        throw Error('Outlook changed since review');
      const initial=await history();
      if(initial.head.fileId!==review.headId)
@@ -202,7 +223,7 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
  }
  return {inspect,run};
 }
-const api={makeSync,canonical,normalizeSource};
+const api={makeSync,canonical,normalizeSource,partitionSource};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.CalendarBridgeRoutineSync=api;
 })(typeof window!=='undefined'?window:globalThis);
