@@ -78,7 +78,8 @@ function rig(){
  const normalized=Sync.normalizeSource(duplicate);
  assert.strictEqual(normalized.length,2);
  assert.strictEqual(normalized[0].uid,'same');
- assert.strictEqual(Sync.canonical(duplicate),Sync.canonical(normalized));
+ assert.notStrictEqual(Sync.canonical(duplicate),Sync.canonical(normalized),
+   'review fingerprint must also include duplicate raw records');
  const collision=[base[0],{...base[0],start:'2026-12-08T12:00:00.000Z',
    end:'2026-12-08T20:00:00.000Z'}];
  assert.throws(()=>Sync.normalizeSource(collision),e=>
