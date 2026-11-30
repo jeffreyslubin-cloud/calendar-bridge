@@ -149,13 +149,13 @@ function rig(){
  // A uniquely matching but unmapped Google item requires adoption, not
  // insertion. It must not prevent an unrelated reviewed Outlook update.
  const adoptionRig=rig();
- const preexisting=[...adoptionRig.google,
-   googleEvent(base[4],'manually-imported-new')];
- const adoptionSync=adoptionRig.make({captureGoogle:async()=>({
-   calendar:{id:'work',summary:'Work',accessRole:'owner'},
-   eventCount:preexisting.length,sha256:'f'.repeat(64),
-   backup:{calendar:{id:'work'},events:copy(preexisting),
-     checksum:{value:'f'.repeat(64)}}})});
+ const adoptionSync=adoptionRig.make({captureGoogle:async()=>{
+   const current=[...adoptionRig.google,googleEvent(base[4],'manually-imported-new')];
+   return {calendar:{id:'work',summary:'Work',accessRole:'owner'},
+     eventCount:current.length,sha256:'f'.repeat(64),
+     backup:{calendar:{id:'work'},events:copy(current),
+       checksum:{value:'f'.repeat(64)}}};
+ }});
  const adoptionReview=await adoptionSync.inspect();
  assert.equal(adoptionReview.blockedCount,1);
  assert.equal(adoptionReview.blockedIdentities[0].uid,'new');
