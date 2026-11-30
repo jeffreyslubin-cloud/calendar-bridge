@@ -8,17 +8,34 @@ const eventView=typeof module!=='undefined'&&module.exports?
  require('./sync-google-event-view.js'):root.CalendarBridgeGoogleEventView;
 const shape=typeof module!=='undefined'&&module.exports?
  require('./sync-event-shape.js'):root.CalendarBridgeEventShape;
-function canonical(events){
+function sourceFields(e){
+ return [e.uid,e.summary,e.location||'',e.start,e.end];
+}
+// Outlook sometimes renders the same appointment twice (e.g. overlapping
+// DOM selectors or week transitions). Only an exact duplicate can be dropped.
+// Two distinct appointments sharing one UID must never be silently assigned
+// new identities: that could orphan a historical Google mapping.
+function normalizeSource(events){
  if(!Array.isArray(events)||!events.length)
    throw Error('Empty Outlook source scan');
- const seen=new Set();
- const rows=events.map(e=>{
+ const first=new Map(),clean=[];
+ for(const e of events){
    shape.kind(e);
-   if(seen.has(e.uid))throw Error('Duplicate Outlook event UID');
-   seen.add(e.uid);
-   return [e.uid,e.summary,e.location||'',e.start,e.end];
- });
- return JSON.stringify(rows.sort((a,b)=>a[0].localeCompare(b[0])));
+   const fields=sourceFields(e),prior=first.get(e.uid);
+   if(!prior){first.set(e.uid,fields);clean.push(e);continue;}
+   if(JSON.stringify(prior)===JSON.stringify(fields))continue;
+   const from=clean.find(x=>x.uid===e.uid);
+   const describe=x=>String(x.summary||'(untitled)').slice(0,80)+
+     ' ['+x.start+' — '+x.end+']';
+   throw Error('Outlook assigned the same event ID to two DIFFERENT '+
+     'appointments: '+describe(from)+' and '+describe(e)+
+     '. Sync stopped to protect existing Google mappings');
+ }
+ return clean;
+}
+function canonical(events){
+ return JSON.stringify(normalizeSource(events).map(sourceFields)
+   .sort((a,b)=>a[0].localeCompare(b[0])));
 }
 function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
  captureGoogle,store,journal,planner,backupTool,writeGate,
@@ -37,8 +54,7 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
    const e=parseICS(r.ics);
    if(!Array.isArray(e)||e.length!==r.eventCount)
       throw Error('Outlook count mismatch');
-   canonical(e);
-   return e;
+   return normalizeSource(e);
  }
  async function destination(){
    const g=await captureGoogle(calendarId);
@@ -186,7 +202,7 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
  }
  return {inspect,run};
 }
-const api={makeSync,canonical};
+const api={makeSync,canonical,normalizeSource};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.CalendarBridgeRoutineSync=api;
 })(typeof window!=='undefined'?window:globalThis);
