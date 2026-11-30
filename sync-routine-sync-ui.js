@@ -124,6 +124,14 @@ reviewButton.addEventListener('click',async()=>{
     const result=await sync.inspect();
     review={...result,accountId:acct,calendarId};
     const total=result.newCount+result.updateCount;
+    const conflicts=(result.collisionGroups||[]).map(group=>
+      group.appointments.map(e=>e.summary+' ('+e.start+')').join(' / '));
+    const collisionWarning=conflicts.length?
+      ' WARNING: '+result.collisionCount+' conflicting Outlook appointment(s) '+
+      'share '+conflicts.length+' event ID(s). EXCLUDED from sync: '+
+      conflicts.join('; ')+'. Only unambiguous changes can be approved.':'';
+    const duplicateInfo=result.exactDuplicates?
+      ' '+result.exactDuplicates+' exact duplicate Outlook record(s) collapsed.':'';
     progress.max=Math.max(1,Math.min(total,25));
     status.textContent='Sync review for '+result.calendarName+': '+
       result.newCount+' NEW, '+result.updateCount+' rescheduled, '+
@@ -133,8 +141,8 @@ reviewButton.addEventListener('click',async()=>{
       result.historyOutsideWindow+' mapped events outside Outlook export window.'+
       (total?' Approve to apply up to 25 safe changes.':
         ' Already synchronized; no changes required.')+
-      ' No events changed during review. '+
-      profiler.format();
+      ' No events changed during review.'+collisionWarning+duplicateInfo+
+      ' '+profiler.format();
     applyButton.disabled=total===0;
     if(approvalRow)approvalRow.hidden=total===0;
     applyButton.hidden=total===0;progress.hidden=total===0;
