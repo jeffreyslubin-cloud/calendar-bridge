@@ -79,11 +79,18 @@ function rig(){
  assert.strictEqual(normalized.length,2);
  assert.strictEqual(normalized[0].uid,'same');
  assert.strictEqual(Sync.canonical(duplicate),Sync.canonical(normalized));
- const collision=[base[0],{...base[0],start:'2026-12-08T12:00:00.000Z'}];
+ const collision=[base[0],{...base[0],start:'2026-12-08T12:00:00.000Z',
+   end:'2026-12-08T20:00:00.000Z'}];
  assert.throws(()=>Sync.normalizeSource(collision),e=>
    /same event ID to two DIFFERENT/.test(e.message)&&
    e.message.includes('2026-12-01')&&e.message.includes('2026-12-08'));
- console.log('✓ exact duplicate Outlook records de-duplicated; distinct collisions diagnosed safely');
+ const quarantined=Sync.partitionSource([...collision,base[1]]);
+ assert.equal(quarantined.events.length,1);
+ assert.equal(quarantined.events[0].uid,'update');
+ assert.equal(quarantined.collisions.length,1);
+ assert.equal(quarantined.collisions[0].appointments.length,2);
+ assert.equal(Sync.partitionSource([base[0],{...base[0]}]).exactDuplicates,1);
+ console.log('✓ exact repeats collapsed; distinct duplicate UIDs quarantined without losing unrelated events');
 }
 (async()=>{
  const h=rig(),sync=h.make(),review=await sync.inspect();
