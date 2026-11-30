@@ -103,23 +103,45 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
    return s;
  }
  function classify(events,g,s){
-   const plan=planner.plan(events,g.backup.events,s.history,{
-      calendarId,completeOutlook:true,completeGoogle:true});
-   if(plan.counts.ambiguous||plan.counts.adopt)
-      throw Error('Ambiguous identity or unapproved Google adoption');
+   // Quarantine planner identities that require human reconciliation, without
+   // granting an adoption or changing any existing UID / history entry.
+   // Repeat because removing an ambiguous source may expose another candidate
+   // match. Never permit uncertain identities into either write transaction.
+   let eligible=events.slice(),blocked=[];
+   let plan;
+   for(let pass=0;pass<=events.length;pass++){
+     plan=planner.plan(eligible,g.backup.events,s.history,{
+       calendarId,completeOutlook:true,completeGoogle:true});
+     const suspects=[...plan.actions.ambiguous.map(x=>({...x,type:'ambiguous'})),
+       ...plan.actions.adopt.map(x=>({...x,type:'adoption-required'}))];
+     if(!suspects.length)break;
+     const ids=new Set(suspects.map(x=>x.uid));
+     blocked.push(...suspects.map(x=>{
+       const e=eligible.find(a=>a.uid===x.uid);
+       return {uid:x.uid,summary:e?.summary||'(untitled)',
+         start:e?.start||'',end:e?.end||'',
+         reason:x.reason||x.match||x.type,type:x.type};
+     }));
+     eligible=eligible.filter(e=>!ids.has(e.uid));
+     if(!eligible.length){
+       plan=planner.plan([],g.backup.events,s.history,{
+         calendarId,completeOutlook:true,completeGoogle:true});
+       break;
+     }
+     if(pass===events.length)
+       throw Error('Could not safely isolate Outlook identities');
+   }
    // An unfinished write has to be reconciled before issuing ANY new write.
    if(Object.values(s.history.entries).some(e=>
       e.state==='pending'||e.state==='update-pending'))
       throw Error('Pending creation/update requires GET-only recovery');
-   // Prevent event ID collision with a calendar item that has bridge markers
-   // but no mapping. Regular manually added events can remain untouched.
    const mapped=new Set(Object.values(s.history.entries)
       .map(e=>e.googleId).filter(Boolean));
    const unknownBridge=g.backup.events.filter(e=>!mapped.has(e.id)&&
       (e.extendedProperties?.private?.calendarBridge==='v1'));
    if(unknownBridge.length)
-      throw Error('Unmapped Calendar Bridge event detected');
-   return plan;
+     throw Error('Unmapped Calendar Bridge event detected');
+   return {plan,eligible,blocked};
  }
  function auth(events,g){
    const permit={
@@ -139,12 +161,13 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
  async function inspect(){
    const scan=await source(),events=scan.events;
    const g=await destination(),s=await history();
-   const plan=classify(events,g,s);
+   const {plan,eligible,blocked}=classify(events,g,s);
    const current=new Set(events.map(e=>e.uid));
    return {calendarName:g.calendar.summary,
      headId:s.head.fileId,sourceDigest:scan.sourceDigest,
      collisionCount:scan.collisions.reduce((n,c)=>n+c.appointments.length,0),
      collisionGroups:scan.collisions,exactDuplicates:scan.exactDuplicates,
+     blockedIdentities:blocked,blockedCount:blocked.length,
      scannedOutlook:events.length,scannedGoogle:g.eventCount,
      newCount:plan.counts.add,updateCount:plan.counts.updateCandidate,
      unchanged:plan.counts.unchanged,
@@ -173,7 +196,8 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
        let g,s,plan;
        try{
          g=await destination();s=await history();
-         plan=classify(events,g,s);
+         const classified=classify(events,g,s);
+         plan=classified.plan;
        }catch(e){
          return {state:'halted',added,updated,reason:e.message||String(e)};
        }
@@ -185,15 +209,17 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
          return {state:'complete',added,updated,
            skippedGoogleEdits:plan.counts.conflict,
            preservedGoogleDeletions:plan.counts.verifyMissing};
-       const event=events.find(e=>e.uid===action.uid);
+       const classified=classify(events,g,s);
+       const eligible=classified.eligible;
+       const event=eligible.find(e=>e.uid===action.uid);
        if(!event)return {state:'halted',added,updated,reason:'Source UID missing'};
        let result;
        try{
-         const permit=auth(events,g);
+         const permit=auth(eligible,g);
          result=action.kind==='add'?
-           await createTransaction(permit).create(event,events,g.backup.events,
+           await createTransaction(permit).create(event,eligible,g.backup.events,
              {completeOutlook:true,completeGoogle:true}):
-           await updateTransaction(permit).update(event,events,g.backup.events,
+           await updateTransaction(permit).update(event,eligible,g.backup.events,
              {completeOutlook:true,completeGoogle:true});
        }catch(e){
          return {state:'halted',added,updated,
@@ -209,7 +235,7 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
      }
      try{
        const g=await destination(),s=await history();
-       const p=classify(events,g,s);
+       const {plan:p}=classify(events,g,s);
        const remaining=p.actions.add.length+p.actions.updateCandidate.length;
        return remaining?{state:'limit-reached',added,updated,remaining}:
          {state:'complete',added,updated,
