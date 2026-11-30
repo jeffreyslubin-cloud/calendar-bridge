@@ -122,6 +122,30 @@ function rig(){
  assert.strictEqual(redo.updated,0);
  console.log('✓ single run adds and updates while preserving Google edits and missing events');
  console.log('✓ repeat review and sync never recreate or rewrite unchanged entries');
+ // An Outlook series UID collision must not block safe changes elsewhere.
+ // Neither colliding occurrence may be updated, created or remapped.
+ const collisionRig=rig();
+ const duplicateOccurrence={...base[0],
+   summary:'Another recurring occurrence',
+   start:'2026-12-09T12:00:00.000Z',
+   end:'2026-12-09T20:00:00.000Z'};
+ const parseCollisions=()=>copy([...source,duplicateOccurrence]);
+ const safeSync=collisionRig.make({parseICS:parseCollisions,
+   outlookPreview:async()=>({success:true,delivery:'preview',
+     skippedCount:0,eventCount:source.length+1,ics:'fixture'})});
+ const safeReview=await safeSync.inspect();
+ assert.equal(safeReview.collisionCount,2);
+ assert.equal(safeReview.collisionGroups.length,1);
+ assert.equal(safeReview.newCount,1);
+ assert.equal(safeReview.updateCount,1);
+ const safeResult=await safeSync.run({review:safeReview,approved:true});
+ assert.equal(safeResult.state,'complete');
+ assert.equal(safeResult.added,1);
+ assert.equal(safeResult.updated,1);
+ assert.equal(collisionRig.history.entries.same.lastSynced.summary,'Shift');
+ assert.equal(collisionRig.adds,1);
+ assert.equal(collisionRig.updates,1);
+ console.log('✓ colliding Outlook IDs quarantined while unrelated new/rescheduled events sync');
  const stale=rig(),sr=await stale.make().inspect();
  stale.changeHistory();
  await assert.rejects(stale.make().run({review:sr,approved:true}),/History changed/);
