@@ -57,7 +57,7 @@ function normalizeSource(events){
 }
 function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
  captureGoogle,store,journal,planner,backupTool,writeGate,
- createTransaction,updateTransaction}){
+ createTransaction,updateTransaction,groupCreate=null}){
  if(!accountId||!calendarId||calendarId==='primary'||!deviceId||
     !outlookPreview||!parseICS||!captureGoogle||!store||!journal||
     !planner||!backupTool||!writeGate||!createTransaction||!updateTransaction)
@@ -170,6 +170,10 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
      blockedIdentities:blocked,blockedCount:blocked.length,
      scannedOutlook:events.length,scannedGoogle:g.eventCount,
      newCount:plan.counts.add,updateCount:plan.counts.updateCandidate,
+     newProposed:plan.actions.add.map(a=>{
+       const e=eligible.find(x=>x.uid===a.uid);
+       return {uid:e.uid,summary:e.summary,start:e.start,end:e.end};
+     }),
      unchanged:plan.counts.unchanged,
      googleEditsPreserved:plan.counts.conflict,
      deletedInGooglePreserved:plan.actions.verifyMissing
@@ -192,7 +196,47 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
      const initial=await history();
      if(initial.head.fileId!==review.headId)
        throw Error('History changed since review');
-     for(let i=0;i<maxWrites;i++){
+     // Group safe NEW appointments only. Reviewed exact identities must be
+     // unchanged, and the bulk engine independently verifies the fresh
+     // Google snapshot/history before its first durable pending intent.
+     // If too many items are approved, retain the existing 25-write path.
+     if(typeof groupCreate==='function'&&review.newCount>0&&
+        review.newCount<=maxWrites&&review.newCount<=20){
+       let g,s,classified;
+       try{
+         g=await destination();s=await history();
+         classified=classify(events,g,s);
+         const expected=review.newProposed;
+         const now=classified.plan.actions.add.map(x=>{
+           const e=classified.eligible.find(y=>y.uid===x.uid);
+           return {uid:e.uid,summary:e.summary,start:e.start,end:e.end};
+         });
+         const exact=list=>JSON.stringify(list.slice()
+           .sort((a,b)=>a.uid.localeCompare(b.uid)));
+         if(!Array.isArray(expected)||exact(expected)!==exact(now))
+           throw Error('New appointment list changed since review');
+         if(now.length){
+           const result=await groupCreate({
+             events:classified.eligible,approvedNew:now,
+             onProgress:p=>{
+               added=p.created;
+               if(onProgress)onProgress({added,updated,last:'group verified',
+                 kind:'add'});
+             }
+           });
+           if(result?.state!=='complete'||
+              result.created!==now.length)
+             return {state:'halted',added:result?.created||added,updated,
+               reason:result?.reason||result?.state||
+                 'Grouped creation not fully verified; inspect pending history'};
+           added=result.created;
+         }
+       }catch(e){
+         return {state:'halted',added,updated,
+           reason:'Grouped creation stopped: '+(e.message||String(e))};
+       }
+     }
+     for(let i=added;i<maxWrites;i++){
        let g,s,plan;
        try{
          g=await destination();s=await history();
