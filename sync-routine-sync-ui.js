@@ -130,17 +130,23 @@ reviewButton.addEventListener('click',async()=>{
       'ATTENTION: '+result.collisionCount+' Outlook appointments have conflicting IDs and '+
       'will NOT be synced: '+conflicts.join('; ')+'. '+
       'Only the other, unambiguous changes can be approved. ':'';
+    const otherBlocked=result.blockedIdentities||[];
+    const otherWarning=otherBlocked.length?
+      'ATTENTION: '+otherBlocked.length+' appointment(s) need separate identity '+
+      'review and will NOT be synced: '+
+      otherBlocked.map(e=>e.summary+' ('+e.start+'): '+e.reason).join('; ')+
+      '. Only independently verified changes can be approved. ':'';
     const duplicateInfo=result.exactDuplicates?
       ' '+result.exactDuplicates+' exact duplicate Outlook record(s) collapsed.':'';
     progress.max=Math.max(1,Math.min(total,25));
-    status.textContent=collisionWarning+'Sync review for '+result.calendarName+': '+
+    status.textContent=collisionWarning+otherWarning+'Sync review for '+result.calendarName+': '+
       result.newCount+' NEW, '+result.updateCount+' rescheduled, '+
       result.unchanged+' unchanged; '+result.googleEditsPreserved+
       ' manual Google edits protected; '+result.deletedInGooglePreserved+
       ' missing Google events preserved. '+
       result.historyOutsideWindow+' mapped events outside Outlook export window.'+
       (total?' Approve to apply up to 25 safe changes.':
-        (conflicts.length?' No unambiguous changes need syncing.':
+        (conflicts.length||otherBlocked.length?' No unambiguous changes need syncing.':
          ' Already synchronized; no changes required.'))+
       ' No events changed during review.'+duplicateInfo+
       ' '+profiler.format();
@@ -182,6 +188,8 @@ applyButton.addEventListener('click',async()=>{
         result.updated+' updated. '+
         (approvedReview.collisionCount?
           approvedReview.collisionCount+' ID-conflicting Outlook appointments were EXCLUDED. ':'')+
+        (approvedReview.blockedCount?
+          approvedReview.blockedCount+' adoption/ambiguous appointments were EXCLUDED. ':'')+
         result.skippedGoogleEdits+
         ' Google edits preserved, '+result.preservedGoogleDeletions+
         ' deleted/missing Google events untouched. '+
