@@ -209,15 +209,21 @@ reviewButton.addEventListener('click',async()=>{
       'will NOT be synced: '+conflicts.join('; ')+'. '+
       'Only the other, unambiguous changes can be approved. ':'';
     const otherBlocked=result.blockedIdentities||[];
-    const otherWarning=otherBlocked.length?
-      'ATTENTION: '+otherBlocked.length+' appointment(s) need separate identity '+
+    const relatedRecurrences=otherBlocked.filter(e=>e.type==='recurrence');
+    const otherIdentities=otherBlocked.filter(e=>e.type!=='recurrence');
+    const recurrenceWarning=relatedRecurrences.length?
+      'PROTECTED: '+relatedRecurrences.length+' Outlook appointment(s) may '+
+      'belong to an existing Google recurring series and will NOT be changed: '+
+      relatedRecurrences.map(e=>e.summary+' ('+e.start+')').join('; ')+'. ':'';
+    const otherWarning=otherIdentities.length?
+      'ATTENTION: '+otherIdentities.length+' appointment(s) need separate identity '+
       'review and will NOT be synced: '+
-      otherBlocked.map(e=>e.summary+' ('+e.start+'): '+e.reason).join('; ')+
+      otherIdentities.map(e=>e.summary+' ('+e.start+'): '+e.reason).join('; ')+
       '. Only independently verified changes can be approved. ':'';
     const duplicateInfo=result.exactDuplicates?
       ' '+result.exactDuplicates+' exact duplicate Outlook record(s) collapsed.':'';
     progress.max=Math.max(1,Math.min(total,25));
-    status.textContent=collisionWarning+otherWarning+'Sync review for '+result.calendarName+': '+
+    status.textContent=collisionWarning+recurrenceWarning+otherWarning+'Sync review for '+result.calendarName+': '+
       result.newCount+' NEW, '+result.updateCount+' rescheduled, '+
       result.unchanged+' unchanged; '+result.googleEditsPreserved+
       ' manual Google edits protected; '+result.deletedInGooglePreserved+
