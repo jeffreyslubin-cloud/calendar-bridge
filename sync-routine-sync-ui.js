@@ -33,7 +33,13 @@ function settingsSnapshot(){
 }
 async function activeOutlookTab(){
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
-  if(!tab?.id||!/^https:\/\/(outlook\.office\.com|outlook\.office365\.com|outlook\.live\.com)\//i.test(tab.url||''))
+  const host=tab?.url?new URL(tab.url).hostname.toLowerCase():'';
+  const allowed=['outlook.office.com','outlook.office365.com',
+    'outlook.live.com','outlook.cloud.microsoft',
+    'outlook.office.com.mcas.ms','outlook.cloud.microsoft.mcas.ms',
+    'outlook-sdf.office.com','outlook-sdf.office365.com'];
+  if(!tab?.id||!tab.url?.startsWith('https://')||
+     !allowed.some(domain=>host===domain||host.endsWith('.'+domain)))
     throw Error('Open Outlook Calendar in the active tab before approving');
   return tab.id;
 }
