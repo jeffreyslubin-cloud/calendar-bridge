@@ -44,6 +44,7 @@ function partitionSource(events){
  return {events:safe,collisions,exactDuplicates,
    sourceDigest:canonical(events)};
 }
+const REVIEW_TTL_MS=5*60*1000;
 function normalizeSource(events){
  const parsed=partitionSource(events);
  if(parsed.collisions.length){
@@ -184,6 +185,10 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
    const current=new Set(events.map(e=>e.uid));
    return {calendarName:g.calendar.summary,
      headId:s.head.fileId,sourceDigest:scan.sourceDigest,
+     // Ephemeral only: the popup retains the full reviewed Outlook scan,
+     // eliminating a second 20–30s Outlook calendar traversal on approval.
+     sourceSnapshot:scan.events.map(e=>({...e})),
+     reviewedAt:Date.now(),
      collisionCount:scan.collisions.reduce((n,c)=>n+c.appointments.length,0),
      collisionGroups:scan.collisions,exactDuplicates:scan.exactDuplicates,
      blockedIdentities:blocked,blockedCount:blocked.length,
@@ -209,9 +214,18 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
    running=true;
    let added=0,updated=0;
    try{
-     const scan=await source(),events=scan.events;
+     if(!Number.isFinite(review.reviewedAt)||
+        review.reviewedAt>Date.now()||
+        Date.now()-review.reviewedAt>REVIEW_TTL_MS)
+       throw Error('Outlook review expired; run Review changes again');
+     if(!Array.isArray(review.sourceSnapshot))
+       throw Error('Reviewed Outlook snapshot missing; review again');
+     // Revalidate every record and its complete canonical digest. The actual
+     // scanned Outlook rows never leave this popup's memory.
+     const scan=partitionSource(review.sourceSnapshot);
+     const events=scan.events;
      if(scan.sourceDigest!==review.sourceDigest)
-       throw Error('Outlook changed since review');
+       throw Error('Reviewed Outlook snapshot changed; review again');
      const initial=await history();
      if(initial.head.fileId!==review.headId)
        throw Error('History changed since review');
