@@ -24,6 +24,19 @@ for(const key of ['timezone','exportDays','calendarName',
   const field=document.getElementById(key);
   if(field)field.addEventListener('change',invalidate);
 }
+function settingsSnapshot(){
+  return JSON.stringify(['timezone','exportDays','calendarName',
+    'includeDeclined','includeOOO'].map(id=>{
+      const element=document.getElementById(id);
+      return element?.type==='checkbox'?element.checked:element?.value;
+    }));
+}
+async function activeOutlookTab(){
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+  if(!tab?.id||!/^https:\/\/(outlook\.office\.com|outlook\.office365\.com|outlook\.live\.com)\//i.test(tab.url||''))
+    throw Error('Open Outlook Calendar in the active tab before approving');
+  return tab.id;
+}
 async function token(){
   const a=await chrome.identity.getAuthToken({interactive:true});
   const t=typeof a==='string'?a:a?.token;
@@ -200,7 +213,9 @@ reviewButton.addEventListener('click',async()=>{
     const t=await token(),acct=await account(t);
     const {sync,profiler}=await makeService(t,acct,calendarId);
     const result=await sync.inspect();
-    review={...result,accountId:acct,calendarId};
+    review={...result,accountId:acct,calendarId,
+      settingsSnapshot:settingsSnapshot(),
+      outlookTabId:await activeOutlookTab()};
     const total=result.newCount+result.updateCount;
     const conflicts=(result.collisionGroups||[]).map(group=>
       group.appointments.map(e=>e.summary+' ('+e.start+')').join(' / '));
@@ -229,7 +244,7 @@ reviewButton.addEventListener('click',async()=>{
       ' manual Google edits protected; '+result.deletedInGooglePreserved+
       ' missing Google events preserved. '+
       result.historyOutsideWindow+' mapped events outside Outlook export window.'+
-      (total?' Approve to apply up to 25 safe changes.':
+      (total?' Approve to apply up to 25 safe changes using this review (no second Outlook scan; review expires after 5 minutes).':
         (conflicts.length||otherBlocked.length?' No unambiguous changes need syncing.':
          ' Already synchronized; no changes required.'))+
       ' No events changed during review.'+duplicateInfo+
@@ -256,6 +271,9 @@ applyButton.addEventListener('click',async()=>{
     const t=await token(),acct=await account(t);
     if(acct!==approvedReview.accountId)
       throw Error('Google account changed since review');
+    if(settingsSnapshot()!==approvedReview.settingsSnapshot||
+       await activeOutlookTab()!==approvedReview.outlookTabId)
+      throw Error('Outlook tab or export settings changed; run Review changes again');
     const {sync,profiler}=await makeService(t,acct,approvedReview.calendarId);
     const result=await sync.run({
       review:approvedReview,approved:true,maxWrites:25,
