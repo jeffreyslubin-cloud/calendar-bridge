@@ -228,6 +228,61 @@ function rig(){
  assert.equal(failedGroup.adds,0);
  assert.equal(failedGroup.updates,0);
  console.log('✓ incomplete grouped verification stops before unrelated updates');
+ // An unrelated Google recurrence must never block ordinary sync.
+ const recurringRig=rig();
+ const recurrence={id:'google-series',iCalUID:'series-uid',
+   summary:'Weekly department meeting',
+   start:{dateTime:'2026-12-10T13:00:00.000Z'},
+   end:{dateTime:'2026-12-10T14:00:00.000Z'},
+   recurrence:['RRULE:FREQ=WEEKLY'],status:'confirmed'};
+ const recurringSync=recurringRig.make({captureGoogle:async()=>{
+   const events=[...recurringRig.google,recurrence];
+   return {calendar:{id:'work',summary:'Work',accessRole:'owner'},
+     eventCount:events.length,sha256:'f'.repeat(64),
+     backup:{calendar:{id:'work'},events:copy(events),
+       checksum:{value:'f'.repeat(64)}}};
+ }});
+ const recurringReview=await recurringSync.inspect();
+ assert.equal(recurringReview.newCount,1);
+ assert.equal(recurringReview.updateCount,1);
+ assert.equal(recurringReview.blockedCount,0);
+ const recurringDone=await recurringSync.run({review:recurringReview,approved:true});
+ assert.equal(recurringDone.state,'complete');
+ assert.equal(recurringDone.added,1);
+ assert.equal(recurringDone.updated,1);
+ assert.equal(recurringRig.google.filter(e=>e.id==='google-series').length,0,
+   'mock source recurrence fixture must remain external and untouched');
+ console.log('✓ unrelated recurring Google series does not block safe add/update');
+
+ const recurrenceMatched=rig();
+ const recurrentSource={...base[4],uid:'series-uid',summary:'Weekly department meeting',
+   start:'2026-12-10T13:00:00.000Z',end:'2026-12-10T14:00:00.000Z'};
+ const sourceWithRecurrence=()=>copy([...source,recurrentSource]);
+ const relatedSync=recurrenceMatched.make({
+   outlookPreview:async()=>({success:true,delivery:'preview',
+     skippedCount:0,eventCount:source.length+1,ics:'fixture'}),
+   parseICS:sourceWithRecurrence,
+   captureGoogle:async()=>{
+     const events=[...recurrenceMatched.google,recurrence];
+     return {calendar:{id:'work',summary:'Work',accessRole:'owner'},
+       eventCount:events.length,sha256:'f'.repeat(64),
+       backup:{calendar:{id:'work'},events:copy(events),
+         checksum:{value:'f'.repeat(64)}}};
+   }
+ });
+ const relatedReview=await relatedSync.inspect();
+ assert.equal(relatedReview.blockedCount,1);
+ assert.equal(relatedReview.blockedIdentities[0].type,'recurrence');
+ assert.equal(relatedReview.blockedIdentities[0].uid,'series-uid');
+ assert.equal(relatedReview.newCount,1);
+ assert.equal(relatedReview.updateCount,1);
+ const relatedDone=await relatedSync.run({review:relatedReview,approved:true});
+ assert.equal(relatedDone.state,'complete');
+ assert.equal(relatedDone.added,1);
+ assert.equal(relatedDone.updated,1);
+ assert.equal(recurrenceMatched.history.entries['series-uid'],undefined);
+ console.log('✓ recurrence-related source excluded without mapping or creating it');
+
  const stale=rig(),sr=await stale.make().inspect();
  stale.changeHistory();
  await assert.rejects(stale.make().run({review:sr,approved:true}),/History changed/);
