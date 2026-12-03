@@ -283,6 +283,42 @@ function rig(){
  assert.equal(recurrenceMatched.history.entries['series-uid'],undefined);
  console.log('✓ recurrence-related source excluded without mapping or creating it');
 
+ // A completed review is the sole Outlook traversal. Approval must not
+ // invoke the Outlook exporter a second time, even when identities collide.
+ const singleScanRig=rig();let outlookCalls=0;
+ const singleScan=singleScanRig.make({
+   outlookPreview:async()=>{
+     outlookCalls++;
+     if(outlookCalls>1)throw Error('Unexpected second Outlook scan');
+     return {success:true,delivery:'preview',skippedCount:0,
+       eventCount:source.length+1,ics:'fixture'};
+   },
+   parseICS:()=>copy([...source,duplicateOccurrence])
+ });
+ const onceReview=await singleScan.inspect();
+ assert.equal(outlookCalls,1);
+ assert.equal(onceReview.collisionCount,2);
+ assert.equal(onceReview.newCount,1);
+ const onceDone=await singleScan.run({review:onceReview,approved:true});
+ assert.equal(onceDone.state,'complete');
+ assert.equal(onceDone.added,1);
+ assert.equal(onceDone.updated,1);
+ assert.equal(outlookCalls,1);
+ console.log('✓ approval reuses complete reviewed Outlook snapshot; no second export');
+ const expired=rig(),expiredReview=await expired.make().inspect();
+ expiredReview.reviewedAt=Date.now()-6*60*1000;
+ await assert.rejects(expired.make().run({review:expiredReview,approved:true}),
+   /review expired/);
+ const tampered=rig(),tamperedReview=await tampered.make().inspect();
+ tamperedReview.sourceSnapshot[0].summary='Unreviewed change';
+ await assert.rejects(tampered.make().run({review:tamperedReview,approved:true}),
+   /snapshot changed/);
+ const noSnapshot=rig(),missingReview=await noSnapshot.make().inspect();
+ delete missingReview.sourceSnapshot;
+ await assert.rejects(noSnapshot.make().run({review:missingReview,approved:true}),
+   /snapshot missing/);
+ console.log('✓ expired, absent and tampered snapshots cannot authorize a write');
+
  const stale=rig(),sr=await stale.make().inspect();
  stale.changeHistory();
  await assert.rejects(stale.make().run({review:sr,approved:true}),/History changed/);
