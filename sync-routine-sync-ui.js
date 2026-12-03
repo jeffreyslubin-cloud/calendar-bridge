@@ -130,11 +130,10 @@ async function makeService(t,acct,calendarId){
         g.backup.checksum?.value!==g.sha256)
         throw Error('Incomplete bulk destination scan');
       await verifiedBackup.verify(g.backup);
-      window.CalendarBridgeGoogleEventView.noActiveRecurrences(
-        g.backup.events);
+      const active=window.CalendarBridgeGoogleEventView.active(g.backup.events);
       return {complete:true,calendarId,
         accessRole:g.calendar.accessRole,
-        events:window.CalendarBridgeGoogleEventView.active(g.backup.events)};
+        events:active.filter(e=>!e.recurrence&&!e.recurringEventId)};
     }
     async function authorizeGroup({events:sourceEvents,googleEvents}){
       const g=await timed('google',()=>backup.capture(calendarId));
@@ -146,7 +145,7 @@ async function makeService(t,acct,calendarId){
         throw Error('Incomplete authorization backup');
       await verifiedBackup.verify(g.backup);
       const active=window.CalendarBridgeGoogleEventView.active(
-        g.backup.events);
+        g.backup.events).filter(e=>!e.recurrence&&!e.recurringEventId);
       if(window.CalendarBridgeBulkEngine.googleKey(active)!==
         window.CalendarBridgeBulkEngine.googleKey(googleEvents))
         throw Error('Google changes detected since grouped scan');
