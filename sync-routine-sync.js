@@ -85,10 +85,11 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
       g.backup.checksum?.value!==g.sha256)
       throw Error('Incomplete Google calendar backup');
    await backupTool.verify(g.backup);
-   eventView.noActiveRecurrences(g.backup.events);
    const active=eventView.active(g.backup.events);
-   return {...g,eventCount:active.length,
-      backup:{...g.backup,events:active}};
+   const recurring=active.filter(e=>e.recurrence||e.recurringEventId);
+   const standalone=active.filter(e=>!e.recurrence&&!e.recurringEventId);
+   return {...g,eventCount:standalone.length,recurring,allActive:active,
+      backup:{...g.backup,events:standalone}};
  }
  async function history(){
    const s=await store.read(accountId,calendarId);
@@ -107,23 +108,41 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
    // granting an adoption or changing any existing UID / history entry.
    // Repeat because removing an ambiguous source may expose another candidate
    // match. Never permit uncertain identities into either write transaction.
-   let eligible=events.slice(),blocked=[];
+   const recurring=g.recurring||[];
+   const recurringIds=new Set(recurring.map(x=>x.id));
+   const relatedTitles=new Set(recurring.map(x=>
+     String(x.summary||'').trim().replace(/\s+/g,' ').toLowerCase())
+     .filter(Boolean));
+   const relatedUids=new Set(recurring.map(x=>x.iCalUID).filter(Boolean));
+   const blocked=[];
+   const eligible=events.filter(e=>{
+     const mappedId=s.history.entries[e.uid]?.googleId;
+     const match=recurringIds.has(mappedId)||
+       relatedUids.has(e.uid)||
+       relatedTitles.has(String(e.summary||'').trim()
+         .replace(/\s+/g,' ').toLowerCase());
+     if(match)blocked.push({uid:e.uid,summary:e.summary,
+       start:e.start,end:e.end,type:'recurrence',
+       reason:'Related to an existing Google recurring appointment'});
+     return !match;
+   });
+   let candidates=eligible;
    let plan;
    for(let pass=0;pass<=events.length;pass++){
-     plan=planner.plan(eligible,g.backup.events,s.history,{
+     plan=planner.plan(candidates,g.backup.events,s.history,{
        calendarId,completeOutlook:true,completeGoogle:true});
      const suspects=[...plan.actions.ambiguous.map(x=>({...x,type:'ambiguous'})),
        ...plan.actions.adopt.map(x=>({...x,type:'adoption-required'}))];
      if(!suspects.length)break;
      const ids=new Set(suspects.map(x=>x.uid));
      blocked.push(...suspects.map(x=>{
-       const e=eligible.find(a=>a.uid===x.uid);
+       const e=candidates.find(a=>a.uid===x.uid);
        return {uid:x.uid,summary:e?.summary||'(untitled)',
          start:e?.start||'',end:e?.end||'',
          reason:x.reason||x.match||x.type,type:x.type};
      }));
-     eligible=eligible.filter(e=>!ids.has(e.uid));
-     if(!eligible.length){
+     candidates=candidates.filter(e=>!ids.has(e.uid));
+     if(!candidates.length){
        plan=planner.plan([],g.backup.events,s.history,{
          calendarId,completeOutlook:true,completeGoogle:true});
        break;
@@ -137,11 +156,11 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
       throw Error('Pending creation/update requires GET-only recovery');
    const mapped=new Set(Object.values(s.history.entries)
       .map(e=>e.googleId).filter(Boolean));
-   const unknownBridge=g.backup.events.filter(e=>!mapped.has(e.id)&&
+   const unknownBridge=g.allActive.filter(e=>!mapped.has(e.id)&&
       (e.extendedProperties?.private?.calendarBridge==='v1'));
    if(unknownBridge.length)
      throw Error('Unmapped Calendar Bridge event detected');
-   return {plan,eligible,blocked};
+   return {plan,eligible:candidates,blocked};
  }
  function auth(events,g){
    const permit={
