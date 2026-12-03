@@ -73,7 +73,7 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
    const e=parseICS(r.ics);
    if(!Array.isArray(e)||e.length!==r.eventCount)
       throw Error('Outlook count mismatch');
-   return partitionSource(e);
+   return {...partitionSource(e),rawEvents:e};
  }
  async function destination(){
    const g=await captureGoogle(calendarId);
@@ -187,7 +187,7 @@ function makeSync({accountId,calendarId,deviceId,outlookPreview,parseICS,
      headId:s.head.fileId,sourceDigest:scan.sourceDigest,
      // Ephemeral only: the popup retains the full reviewed Outlook scan,
      // eliminating a second 20–30s Outlook calendar traversal on approval.
-     sourceSnapshot:scan.events.map(e=>({...e})),
+     sourceSnapshot:scan.rawEvents.map(e=>({...e})),
      reviewedAt:Date.now(),
      collisionCount:scan.collisions.reduce((n,c)=>n+c.appointments.length,0),
      collisionGroups:scan.collisions,exactDuplicates:scan.exactDuplicates,
